@@ -1,0 +1,16 @@
+# ==============================================================================
+# CircuitRevive AI - AI/ML Engine Dependencies
+# Install inside a Python environment with PyTorch support matching your CPU/GPU.
+# ==============================================================================
+
+numpy>=1.26.0
+pyyaml>=6.0
+opencv-python-headless>=4.10.0
+pillow>=10.4.0
+torch>=2.5.0
+torchvision>=0.20.0
+ultralytics>=8.3.0
+scikit-learn>=1.5.0
+joblib>=1.4.0
+shap>=0.46.0
+lime>=0.2.0.1

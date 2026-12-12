@@ -1,0 +1,23 @@
+# ==============================================================================
+# ReMatriX AI - YOLO Electronic Component Detection Dataset Configuration
+# Update `path` to your local prepared dataset directory before training.
+# ==============================================================================
+
+path: ../datasets/circuitrevive_components
+train: images/train
+val: images/val
+test: images/test
+
+nc: 10
+
+names:
+  0: RAM
+  1: CPU
+  2: Motherboard
+  3: Capacitor
+  4: Resistor
+  5: Circuit board
+  6: Power supply component
+  7: Storage device
+  8: Connector
+  9: Electronic cable

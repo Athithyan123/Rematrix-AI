@@ -1,0 +1,28 @@
+# ==============================================================================
+# CircuitRevive AI - Backend Python Dependencies (FastAPI + PyMongo Async)
+# ==============================================================================
+
+# Web Framework & ASGI Server
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.32.0
+python-multipart>=0.0.18
+
+# Primary Database (MongoDB + PyMongo Async + Atlas SRV DNS support)
+pymongo>=4.11.0
+dnspython>=2.7.0
+
+# Validation & Configuration
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+email-validator>=2.2.0
+
+# Authentication & Security
+pyjwt[crypto]>=2.9.0
+bcrypt>=4.2.0
+
+# Image Preprocessing & Annotation
+numpy>=1.26.0
+opencv-python-headless>=4.10.0
+
+# Local Modular AI Engine Package (installs ai_engine in editable mode)
+-e ../ai_engine

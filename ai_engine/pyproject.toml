@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rematrix-ai-engine"
+version = "0.1.0"
+description = "Modular AI/ML framework for PCB electronic component detection, reusability grading, XAI, and recovery optimization."
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ai_engine*"]
