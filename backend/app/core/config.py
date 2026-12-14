@@ -4,12 +4,14 @@ from typing import Annotated
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
 
 class Settings(BaseSettings):
     """Application settings loaded from `.env` and environment variables."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=BACKEND_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -22,8 +24,8 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = Field(default="/api/v1")
 
     # MongoDB Settings
-    MONGODB_URI: str = Field(default="mongodb://127.0.0.1:27017")
-    DATABASE_NAME: str = Field(default="circuitrevive_ai")
+    MONGODB_URI: str = Field(min_length=1)
+    DATABASE_NAME: str = Field(default="rematrix_ai")
     MONGODB_MIN_POOL_SIZE: int = Field(default=2, ge=0, le=100)
     MONGODB_MAX_POOL_SIZE: int = Field(default=20, ge=1, le=200)
     MONGODB_SERVER_SELECTION_TIMEOUT_MS: int = Field(default=3000, ge=500, le=30000)

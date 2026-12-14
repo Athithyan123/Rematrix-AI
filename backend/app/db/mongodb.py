@@ -19,8 +19,8 @@ class MongoManager:
         self.database_name: str = db_settings.DATABASE_NAME
 
     async def connect(self, uri: str | None = None, database_name: str | None = None) -> AsyncDatabase:
-        target_uri = uri or db_settings.MONGODB_URI
-        self.database_name = database_name or db_settings.DATABASE_NAME
+        target_uri = db_settings.MONGODB_URI if uri is None else uri
+        self.database_name = db_settings.DATABASE_NAME if database_name is None else database_name
 
         if self.client is None:
             self.client = AsyncMongoClient(
@@ -58,11 +58,21 @@ class MongoManager:
             await db.command("ping")
             return True, f"mongodb_connected:{self.database_name}"
         except PyMongoError as exc:
-            logger.warning("MongoDB health check failed: %s", exc)
-            return False, f"mongodb_unavailable: {exc}"
+            error_type = type(exc).__name__
+            logger.warning("MongoDB health check failed (%s).", error_type)
+            return False, _health_error_detail(error_type)
         except Exception as exc:  # pragma: no cover - defensive runtime protection
-            logger.warning("Unexpected MongoDB health check error: %s", exc)
-            return False, str(exc)
+            error_type = type(exc).__name__
+            logger.warning("Unexpected MongoDB health check error (%s).", error_type)
+            return False, _health_error_detail(error_type)
+
+
+def _health_error_detail(error_type: str) -> str:
+    return (
+        f"mongodb_unavailable: MongoDB ping failed ({error_type}). "
+        "Check the Atlas Network Access IP allow-list, database user permissions, "
+        "and MONGODB_URI configuration."
+    )
 
 
 mongo_manager = MongoManager()
