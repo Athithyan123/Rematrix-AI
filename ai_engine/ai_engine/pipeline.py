@@ -142,9 +142,6 @@ class ReMatriXPipeline:
             "recovery_summary": recovery_summary,
         }
 
-
-CircuitRevivePipeline = ReMatriXPipeline
-
     def optimize_recovery(
         self,
         components: list[dict[str, Any]],
@@ -158,3 +155,6 @@ CircuitRevivePipeline = ReMatriXPipeline
             max_minutes=max_minutes,
             min_reusability_score=min_reusability_score,
         )
+
+
+CircuitRevivePipeline = ReMatriXPipeline
