@@ -3,9 +3,10 @@
 import math
 from typing import Any
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from pymongo.asynchronous.database import AsyncDatabase
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_current_active_user, require_roles
 from app.db import collections as cols
@@ -18,7 +19,7 @@ from app.schemas.customer import (
     CustomerDashboardResponse,
     VerifiedRecyclerDirectoryItem,
 )
-from app.schemas.history import PaginatedHistoryResponse
+from app.schemas.history import PaginatedAnalysisHistoryResponse, PaginatedHistoryResponse
 from app.schemas.recommendation import (
     RecommendationHistoryResponse,
     RecommendationRequest,
@@ -37,7 +38,13 @@ from app.services.customer_service import (
     get_customer_analysis_detail,
     list_customer_components,
 )
-from app.services.history_service import get_history_analysis_detail, list_recovery_history
+from app.services.history_service import (
+    get_analysis_history_detail,
+    get_analysis_history_image_path,
+    get_history_analysis_detail,
+    list_analysis_history,
+    list_recovery_history,
+)
 from app.services.recommendation_service import (
     generate_recovery_recommendation,
     list_user_recommendations,
@@ -549,6 +556,75 @@ async def unified_get_analysis_recommendations(
 # ---------------------------------------------------------------------------
 # Recovery History (Paginated, Searchable, Filtered)
 # ---------------------------------------------------------------------------
+@router.get("/analysis-history", response_model=PaginatedAnalysisHistoryResponse)
+async def unified_list_analysis_history(
+    search: str | None = None,
+    status_filter: str | None = None,
+    disposition_filter: str | None = None,
+    category: str | None = None,
+    sort_by: str = "date",
+    sort_order: str = "desc",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=10, ge=1, le=100),
+    db: AsyncDatabase = Depends(get_db),
+    current_user: dict = Depends(require_roles("customer", "administrator")),
+) -> PaginatedAnalysisHistoryResponse:
+    return await list_analysis_history(
+        db=db,
+        viewer=current_user,
+        search=search,
+        status_filter=status_filter,
+        disposition_filter=disposition_filter,
+        category=category,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/analysis-history/{analysis_id}")
+async def unified_get_analysis_history_detail(
+    analysis_id: str,
+    db: AsyncDatabase = Depends(get_db),
+    current_user: dict = Depends(require_roles("customer", "administrator")),
+) -> dict[str, Any]:
+    detail, _ = await get_analysis_history_detail(db=db, analysis_id=analysis_id, viewer=current_user)
+    return {key: value for key, value in detail.items() if key != "image_path"}
+
+
+@router.get("/analysis-history/{analysis_id}/image")
+async def unified_get_analysis_history_image(
+    analysis_id: str,
+    db: AsyncDatabase = Depends(get_db),
+    current_user: dict = Depends(require_roles("customer", "administrator")),
+) -> FileResponse:
+    image_path, mime_type = await get_analysis_history_image_path(
+        db=db,
+        analysis_id=analysis_id,
+        viewer=current_user,
+    )
+    return FileResponse(path=str(image_path), media_type=mime_type)
+
+
+@router.get("/analysis-history/{analysis_id}/report.pdf")
+async def unified_download_analysis_report(
+    analysis_id: str,
+    db: AsyncDatabase = Depends(get_db),
+    current_user: dict = Depends(require_roles("customer", "administrator")),
+) -> Response:
+    from app.services.pdf_report_service import generate_analysis_report_pdf
+
+    detail, _ = await get_analysis_history_detail(db=db, analysis_id=analysis_id, viewer=current_user)
+    pdf_content = await run_in_threadpool(generate_analysis_report_pdf, detail)
+    short_id = detail["analysis"]["analysis_id"][-8:].upper()
+    return Response(
+        content=pdf_content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="rematrix-analysis-{short_id}.pdf"'},
+    )
+
+
 @router.get("/history", response_model=PaginatedHistoryResponse)
 async def unified_list_history(
     search: str | None = None,

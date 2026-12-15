@@ -23,6 +23,7 @@ NOTIFICATIONS = "notifications"
 COLLECTION_REQUESTS = "collection_requests"
 DELIVERY_REQUESTS = "delivery_requests"
 PRICE_REFERENCES = "price_references"
+ADMIN_CATEGORIES = "admin_categories"
 PASSWORD_RESET_TOKENS = "password_reset_tokens"
 VERIFICATION_TOKENS = "verification_tokens"
 REVOKED_TOKENS = "revoked_tokens"
@@ -43,6 +44,7 @@ ALL_COLLECTIONS: tuple[str, ...] = (
     COLLECTION_REQUESTS,
     DELIVERY_REQUESTS,
     PRICE_REFERENCES,
+    ADMIN_CATEGORIES,
     PASSWORD_RESET_TOKENS,
     VERIFICATION_TOKENS,
     REVOKED_TOKENS,

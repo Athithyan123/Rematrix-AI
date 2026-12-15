@@ -32,9 +32,9 @@ router = APIRouter()
 
 
 @router.get("/metadata", response_model=RecyclerMetadataResponse)
-async def recycler_metadata() -> RecyclerMetadataResponse:
+async def recycler_metadata(db: AsyncDatabase = Depends(get_db)) -> RecyclerMetadataResponse:
     """Return supported e-waste types, component categories, recycling services, and matching options."""
-    return RecyclerMetadataResponse(**build_recycler_metadata())
+    return RecyclerMetadataResponse(**await build_recycler_metadata(db))
 
 
 @router.post("/match", response_model=RecyclerMatchResponse)

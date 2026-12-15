@@ -39,7 +39,7 @@ cp frontend/.env.example frontend/.env
 Required MongoDB & Auth variables (`backend/.env`):
 ```env
 MONGODB_URI=mongodb://127.0.0.1:27017
-DATABASE_NAME=circuitrevive_ai
+DATABASE_NAME=rematrix_ai_dev
 JWT_SECRET=your_secure_secret
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
@@ -47,7 +47,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES=30
 *(For MongoDB Atlas, replace `MONGODB_URI` with your `mongodb+srv://...` connection string.)*
 
 ### 2. Start MongoDB
-- **Local MongoDB**: Ensure the local `MongoDB` service is running on `127.0.0.1:27017`.
+- **Local MongoDB**: Ensure the local `MongoDB` service is running on `127.0.0.1:27017`. Development uses `rematrix_ai_dev`; never point it at the production database.
 - **Or Docker Compose**:
   ```bash
   docker compose up -d mongodb
@@ -92,8 +92,11 @@ npm run dev
 8. `recovery_estimations` — Reuse/Repair/Material recovery valuations + `price_references` (`owner_id`, `component_id`, `analysis_id`).
 9. `ai_recommendations` — 4-class recommendations with SHAP & LIME (`owner_id`, `analysis_id`, `recommended_pathway`).
 10. `recyclers` — Verified & pending recycler profiles (`user_id` unique sparse ref, `verification_status`, `accepted_categories`).
-11. `recovery_history` — Paginated audit timeline (`owner_id + created_at`) + `collection_requests`.
-12. `notifications` — User alerts (`user_id + created_at`).
+11. `recovery_history` — Paginated audit timeline (`owner_id + created_at`).
+12. `collection_requests` — Customer pickup requests and verified-agent assignments.
+13. `delivery_requests` — Recycler delivery requests and delivery status history.
+14. `admin_categories` — Administrator-managed e-waste and component catalogs.
+15. `notifications` — User alerts (`user_id + created_at`).
 
 ---
 
@@ -112,4 +115,59 @@ npm run dev
 | **Valuation** | `POST /api/recovery/estimate/{component_id}`, `GET /api/recovery/{analysis_id}` | Compute Reuse/Repair/Material estimates (`+ /api/valuation/*`) |
 | **XAI Recs** | `POST /api/recommendations/{analysis_id}`, `GET /api/recommendations/{analysis_id}` | Reuse/Repair/Refurbishment/Recycling + SHAP/LIME (`+ /api/recommendations/predict`) |
 | **Recyclers** | `GET /api/recyclers`, `GET /api/recyclers/{recycler_id}` | Searchable, paginated verified recyclers |
-| **History** | `GET /api/history`, `GET /api/history/{analysis_id}` | Paginated, filterable user recovery history & analysis details |
+| **History & reports** | `GET /api/analysis-history`, `GET /api/analysis-history/{analysis_id}`, `GET /api/analysis-history/{analysis_id}/report.pdf` | Owner-scoped analysis history, complete authorized records, uploaded image, and PDF reports |
+| **Administrator** | `/api/v1/portal/admin/*` | Role-protected metrics, analytics, account and partner management, collections, categories, AI statistics, settings, and PDF reports |
+
+## Testing
+
+Use an isolated MongoDB test deployment and test credentials. The backend integration fixtures create and drop uniquely named `rematrix_test_*` databases, so do not point them at production:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest tests -q
+```
+
+Frontend checks:
+
+```powershell
+cd frontend
+npm ci
+npm run lint
+npm run build
+```
+
+The optional live HTTP workflow in `frontend/tests/apiIntegration.test.mjs` creates accounts, uploads, and analysis records. Run it only against a disposable database:
+
+```powershell
+$env:API_BASE_URL = "http://127.0.0.1:8000/api"
+node tests/apiIntegration.test.mjs
+```
+
+## Deployment and database operations
+
+This repository uses **MongoDB**, not PostgreSQL; PostgreSQL migrations or operations are not provided. MongoDB indexes and the starter reference/category catalogs are initialized idempotently by `backend/app/db/init_db.py` when the API starts. `database/init/01-mongo-indexes.js` bootstraps collections and indexes for a new MongoDB container. There is no separate SQL migration history; back up production data before deploying changes that alter indexes or stored-document shapes.
+
+1. Provision MongoDB 8 or a MongoDB Atlas cluster. Create a least-privilege application user, allow only the backend network, and keep `rematrix_ai_dev`, `rematrix_ai_test`, and production `rematrix_ai` separate.
+2. Configure `backend/.env` from `backend/.env.example`. For production, explicitly set `APP_ENV=production` and `DATABASE_NAME=rematrix_ai`, a unique random `JWT_SECRET` (at least 32 characters), `DEBUG=false`, and exact HTTPS frontend origins in `BACKEND_CORS_ORIGINS`. Non-production environments are blocked from selecting `rematrix_ai`. Never deploy example credentials or commit `.env` files.
+3. Uploaded image bytes, verification documents, and assessments currently use local filesystem paths; MongoDB stores their metadata and ownership, not the bytes. Mount durable, backed-up storage at the configured directories and preserve those paths across restarts. This is a single shared-filesystem design, not multi-replica shared storage. For multi-replica deployment, migrate files to a private S3-compatible object store behind a storage adapter while retaining MongoDB ownership, checksum, MIME type, and object-key metadata; maintain reads of legacy filesystem paths during migration. Configure TLS termination and request-size limits at the reverse proxy as well as in the application.
+4. Install backend requirements and run behind a production ASGI process manager/reverse proxy:
+
+   ```powershell
+   cd backend
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+
+5. Set `VITE_API_BASE_URL` in `frontend/.env` to the HTTPS API base URL, then build and deploy `frontend/dist` to a static host configured with SPA fallback:
+
+   ```powershell
+   cd frontend
+   npm ci
+   npm run lint
+   npm run build
+   ```
+
+6. Confirm `GET /api/health`, then review the generated OpenAPI reference at `/docs` (or `/redoc`) from an authorized deployment network. Restrict or disable public API documentation if required by deployment policy.
+
+The repository does not include trained model weights. Without deployment-provided, validated weights, the API reports AI detection as unavailable rather than claiming successful inference. Validate the model artifact, runtime dependencies, and representative inference results before enabling AI-based production workflows.

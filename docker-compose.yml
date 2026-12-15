@@ -4,7 +4,8 @@ services:
     container_name: rematrix_mongodb
     restart: unless-stopped
     environment:
-      MONGO_INITDB_DATABASE: ${DATABASE_NAME:-circuitrevive_ai}
+      APP_ENV: ${APP_ENV:-development}
+      MONGO_INITDB_DATABASE: ${DATABASE_NAME:-rematrix_ai_dev}
     ports:
       - "27017:27017"
     volumes:

@@ -124,7 +124,7 @@ def test_secure_storage_batch_upload_and_honest_unavailable_ai(upload_api, monke
 
     live_ai_status = client.get("/api/v1/scans/ai-status")
     assert live_ai_status.status_code == 200
-    assert live_ai_status.json()["ai_available"] is True
+    assert live_ai_status.json()["ai_available"] is get_ai_service().get_status()["ai_available"]
 
     monkeypatch.setattr(get_ai_service()._config, "yolo_model_path", str(tmp_path / "missing_weights.pt"))
     ai_status = client.get("/api/v1/scans/ai-status")

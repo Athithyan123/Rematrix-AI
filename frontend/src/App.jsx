@@ -1,41 +1,45 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { CustomerLayout } from '@/components/layout/CustomerLayout';
 import { ApiFeedbackOverlay } from '@/components/common/ApiFeedbackOverlay';
+import { LoadingSpinner } from '@/components/common/LoadingSpinner';
 import { ProtectedRoute } from '@/components/common/ProtectedRoute';
-import { LandingPage } from '@/pages/LandingPage';
-import { DashboardPage } from '@/pages/DashboardPage';
-import { LoginPage } from '@/pages/LoginPage';
-import { RegisterPage } from '@/pages/RegisterPage';
-import { CustomerLoginPage } from '@/pages/auth/CustomerLoginPage';
-import { CustomerRegisterPage } from '@/pages/auth/CustomerRegisterPage';
-import { AgentLoginPage } from '@/pages/auth/AgentLoginPage';
-import { AgentRegisterPage } from '@/pages/auth/AgentRegisterPage';
-import { RecyclerLoginPage } from '@/pages/auth/RecyclerLoginPage';
-import { RecyclerRegisterPage } from '@/pages/auth/RecyclerRegisterPage';
-import { AdminLoginPage } from '@/pages/auth/AdminLoginPage';
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
-import { ProfilePage } from '@/pages/auth/ProfilePage';
-import { VerificationPendingPage } from '@/pages/auth/VerificationPendingPage';
-import { PickupRequestPage } from '@/pages/customer/PickupRequestPage';
-import { UploadImagePage } from '@/pages/customer/UploadImagePage';
-import { CustomerAnalysisPage } from '@/pages/customer/CustomerAnalysisPage';
-import { CustomerReusabilityPage } from '@/pages/customer/CustomerReusabilityPage';
-import { CustomerRecoveryValuePage } from '@/pages/customer/CustomerRecoveryValuePage';
-import { CustomerRecommendationsPage } from '@/pages/customer/CustomerRecommendationsPage';
-import { RecyclerDirectoryPage } from '@/pages/customer/RecyclerDirectoryPage';
-import { MyCollectionsPage } from '@/pages/customer/MyCollectionsPage';
-import { AnalysisHistoryPage } from '@/pages/customer/AnalysisHistoryPage';
-import { AgentDashboardPage } from '@/pages/portals/AgentDashboardPage';
-import { RecyclerDashboardPage } from '@/pages/portals/RecyclerDashboardPage';
-import { AdminDashboardPage } from '@/pages/portals/AdminDashboardPage';
 import { ROUTES, USER_ROLES } from '@/utils/constants';
+
+const LandingPage = lazy(() => import('@/pages/LandingPage').then((module) => ({ default: module.LandingPage })));
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((module) => ({ default: module.DashboardPage })));
+const LoginPage = lazy(() => import('@/pages/LoginPage').then((module) => ({ default: module.LoginPage })));
+const RegisterPage = lazy(() => import('@/pages/RegisterPage').then((module) => ({ default: module.RegisterPage })));
+const CustomerLoginPage = lazy(() => import('@/pages/auth/CustomerLoginPage').then((module) => ({ default: module.CustomerLoginPage })));
+const CustomerRegisterPage = lazy(() => import('@/pages/auth/CustomerRegisterPage').then((module) => ({ default: module.CustomerRegisterPage })));
+const AgentLoginPage = lazy(() => import('@/pages/auth/AgentLoginPage').then((module) => ({ default: module.AgentLoginPage })));
+const AgentRegisterPage = lazy(() => import('@/pages/auth/AgentRegisterPage').then((module) => ({ default: module.AgentRegisterPage })));
+const RecyclerLoginPage = lazy(() => import('@/pages/auth/RecyclerLoginPage').then((module) => ({ default: module.RecyclerLoginPage })));
+const RecyclerRegisterPage = lazy(() => import('@/pages/auth/RecyclerRegisterPage').then((module) => ({ default: module.RecyclerRegisterPage })));
+const AdminLoginPage = lazy(() => import('@/pages/auth/AdminLoginPage').then((module) => ({ default: module.AdminLoginPage })));
+const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage').then((module) => ({ default: module.ForgotPasswordPage })));
+const ProfilePage = lazy(() => import('@/pages/auth/ProfilePage').then((module) => ({ default: module.ProfilePage })));
+const VerificationPendingPage = lazy(() => import('@/pages/auth/VerificationPendingPage').then((module) => ({ default: module.VerificationPendingPage })));
+const PickupRequestPage = lazy(() => import('@/pages/customer/PickupRequestPage').then((module) => ({ default: module.PickupRequestPage })));
+const UploadImagePage = lazy(() => import('@/pages/customer/UploadImagePage').then((module) => ({ default: module.UploadImagePage })));
+const CustomerAnalysisPage = lazy(() => import('@/pages/customer/CustomerAnalysisPage').then((module) => ({ default: module.CustomerAnalysisPage })));
+const CustomerReusabilityPage = lazy(() => import('@/pages/customer/CustomerReusabilityPage').then((module) => ({ default: module.CustomerReusabilityPage })));
+const CustomerRecoveryValuePage = lazy(() => import('@/pages/customer/CustomerRecoveryValuePage').then((module) => ({ default: module.CustomerRecoveryValuePage })));
+const CustomerRecommendationsPage = lazy(() => import('@/pages/customer/CustomerRecommendationsPage').then((module) => ({ default: module.CustomerRecommendationsPage })));
+const RecyclerDirectoryPage = lazy(() => import('@/pages/customer/RecyclerDirectoryPage').then((module) => ({ default: module.RecyclerDirectoryPage })));
+const MyCollectionsPage = lazy(() => import('@/pages/customer/MyCollectionsPage').then((module) => ({ default: module.MyCollectionsPage })));
+const AnalysisHistoryPage = lazy(() => import('@/pages/customer/AnalysisHistoryPage').then((module) => ({ default: module.AnalysisHistoryPage })));
+const AgentDashboardPage = lazy(() => import('@/pages/portals/AgentDashboardPage').then((module) => ({ default: module.AgentDashboardPage })));
+const RecyclerDashboardPage = lazy(() => import('@/pages/portals/RecyclerDashboardPage').then((module) => ({ default: module.RecyclerDashboardPage })));
+const AdminDashboardPage = lazy(() => import('@/pages/portals/AdminDashboardPage').then((module) => ({ default: module.AdminDashboardPage })));
 
 export default function App() {
   return (
     <>
       <ApiFeedbackOverlay />
-      <Routes>
+      <Suspense fallback={<LoadingSpinner fullScreen label="Loading ReMatriX AI..." />}>
+        <Routes>
       {/* Public SaaS landing website */}
       <Route path={ROUTES.HOME} element={<LandingPage />} />
 
@@ -80,7 +84,7 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Verified Partner & Administrator operational portals */}
+      {/* Verified partner operational portals */}
       <Route element={<AppLayout />}>
         <Route
           element={
@@ -98,13 +102,16 @@ export default function App() {
           <Route path={ROUTES.DASHBOARD_RECYCLER} element={<RecyclerDashboardPage />} />
         </Route>
 
-        <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.ADMINISTRATOR]} />}>
-          <Route path={ROUTES.DASHBOARD_ADMIN} element={<AdminDashboardPage />} />
-        </Route>
+      </Route>
+
+      {/* The administrator has a standalone portal and backend role-protected APIs. */}
+      <Route element={<ProtectedRoute allowedRoles={[USER_ROLES.ADMINISTRATOR]} />}>
+        <Route path={ROUTES.DASHBOARD_ADMIN} element={<AdminDashboardPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
-    </Routes>
+        </Routes>
+      </Suspense>
     </>
   );
 }

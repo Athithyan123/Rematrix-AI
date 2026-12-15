@@ -996,10 +996,30 @@ async def admin_seed_demo_recyclers(db: AsyncDatabase, *, admin_user: dict[str, 
     )
 
 
-def build_recycler_metadata() -> dict[str, Any]:
+async def build_recycler_metadata(db: AsyncDatabase) -> dict[str, Any]:
+    category_filter = {"category_type": {"$in": ["component", "ewaste"]}}
+    has_managed_categories = await db[cols.ADMIN_CATEGORIES].count_documents(category_filter) > 0
+    managed_categories = (
+        await db[cols.ADMIN_CATEGORIES]
+        .find({**category_filter, "is_active": True}, {"category_type": 1, "name": 1})
+        .sort("name", 1)
+        .to_list(length=500)
+        if has_managed_categories
+        else []
+    )
+    component_categories = (
+        [row["name"] for row in managed_categories if row["category_type"] == "component"]
+        if has_managed_categories
+        else list(RECYCLER_COMPONENT_CATEGORIES)
+    )
+    ewaste_categories = (
+        [row["name"] for row in managed_categories if row["category_type"] == "ewaste"]
+        if has_managed_categories
+        else list(RECYCLER_EWASTE_CATEGORIES)
+    )
     return {
-        "component_categories": list(RECYCLER_COMPONENT_CATEGORIES),
-        "ewaste_categories": list(RECYCLER_EWASTE_CATEGORIES),
+        "component_categories": component_categories,
+        "ewaste_categories": ewaste_categories,
         "recycling_services": list(RECYCLING_SERVICES),
         "recovery_requirements": list(MATERIAL_RECOVERY_REQUIREMENTS),
         "delivery_statuses": list(DELIVERY_STATUSES),

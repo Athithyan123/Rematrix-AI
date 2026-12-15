@@ -178,7 +178,7 @@ async def save_pcb_scan(
         "image_height": height,
         "status": "UPLOADED",
         "model_mode": None,
-        "analysis_message": "Image validated and securely stored in MongoDB. Ready for AI analysis.",
+        "analysis_message": "Image validated and stored securely on the server. Ready for AI analysis.",
         "annotated_image_path": None,
         "created_at": now,
         "updated_at": now,

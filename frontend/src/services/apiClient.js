@@ -122,7 +122,7 @@ apiClient.interceptors.response.use(
       clearStoredSession();
     }
 
-    let message = 'Unexpected network error';
+    let message;
     if (!error.response) {
       message =
         error.code === 'ECONNABORTED'

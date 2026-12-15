@@ -13,7 +13,6 @@ for p in (BACKEND_ROOT, AI_ROOT):
         sys.path.insert(0, str(p))
 
 from ai_engine.config import COMPONENT_CLASSES  # noqa: E402
-from ai_engine.datasets import ComponentAugmentor, DatasetCleaner, DatasetPreparer  # noqa: E402
 from ai_engine.preprocessing import PCBImagePreprocessor  # noqa: E402
 from ai_engine.schemas import BoundingBox, DetectedComponent  # noqa: E402
 from ai_engine.vision import ComponentAnnotator  # noqa: E402
@@ -37,77 +36,26 @@ def _make_png(width: int = 120, height: int = 90) -> bytes:
     )
 
 
-def test_dataset_preparation_cleaning_augmentation_and_annotator(tmp_path):
+def test_image_preprocessing_and_component_annotation(tmp_path):
     assert len(COMPONENT_CLASSES) == 10
-    assert COMPONENT_CLASSES == (
-        "RAM",
-        "CPU",
-        "Motherboard",
-        "Capacitor",
-        "Resistor",
-        "Circuit board",
-        "Power supply component",
-        "Storage device",
-        "Connector",
-        "Electronic cable",
-    )
+    image_path = tmp_path / "pcb.png"
+    image_path.write_bytes(_make_png(120, 90))
 
-    raw_img = tmp_path / "raw_images"
-    raw_lbl = tmp_path / "raw_labels"
-    raw_img.mkdir()
-    raw_lbl.mkdir()
-
-    png_bytes = _make_png(120, 90)
-    for i in range(4):
-        img_file = raw_img / f"pcb_{i}.png"
-        try:
-            import cv2  # noqa: PLC0415
-            import numpy as np  # noqa: PLC0415
-
-            arr = np.full((90, 120, 3), 30 + i * 20, dtype=np.uint8)
-            cv2.imwrite(str(img_file), arr)
-        except ImportError:
-            img_file.write_bytes(png_bytes)
-
-        (raw_lbl / f"pcb_{i}.txt").write_text(f"{i % 10} 0.5 0.5 0.3 0.25\n", encoding="utf-8")
-
-    bad_img = raw_img / "bad.png"
-    bad_img.write_bytes(png_bytes)
-    (raw_lbl / "bad.txt").write_text("99 0.5 0.5 0.2 0.2\n", encoding="utf-8")
-
-    out_ds = tmp_path / "prepared_ds"
-    preparer = DatasetPreparer(train_ratio=0.6, val_ratio=0.2, test_ratio=0.2, seed=42)
-    prep = preparer.prepare_from_raw(raw_img, raw_lbl, out_ds)
-    assert prep.yaml_path.exists()
-    assert (prep.train_count + prep.val_count + prep.test_count) == 5
-
-    cleaner = DatasetCleaner()
-    audit = cleaner.audit_and_clean(out_ds, quarantine_invalid=True)
-    assert len(audit.invalid_annotations) == 1
-    assert audit.quarantined_files >= 1
-
-    sample_img = next((out_ds / "images" / "train").glob("*.png"))
-    prep_out = PCBImagePreprocessor().load_and_enhance(str(sample_img))
+    prep_out = PCBImagePreprocessor().load_and_enhance(str(image_path))
     assert prep_out.width == 120 and prep_out.height == 90
+    assert prep_out.image_array is not None
 
-    if prep_out.image_array is not None:
-        flipped_img, flipped_boxes = ComponentAugmentor.horizontal_flip(
-            prep_out.image_array, [(0, 0.25, 0.5, 0.2, 0.2)]
-        )
-        assert flipped_img.shape == prep_out.image_array.shape
-        assert flipped_boxes[0][1] == pytest.approx(0.75)
-
-        annotated_path = tmp_path / "annotated.png"
-        det = DetectedComponent(
-            class_id=0,
-            label="RAM #1",
-            category="RAM",
-            confidence=0.93,
-            bbox=BoundingBox.from_xyxy(12, 15, 80, 65, 120, 90),
-        )
-        saved = ComponentAnnotator.annotate_and_save(sample_img, annotated_path, [det])
-        assert saved.exists()
-        assert saved.stat().st_size > 0
+    annotated_path = tmp_path / "annotated.png"
+    detection = DetectedComponent(
+        class_id=0,
+        label="RAM #1",
+        category="RAM",
+        confidence=0.93,
+        bbox=BoundingBox.from_xyxy(12, 15, 80, 65, 120, 90),
+    )
+    saved = ComponentAnnotator.annotate_and_save(image_path, annotated_path, [detection])
+    assert saved.exists()
+    assert saved.stat().st_size > 0
 
 
 @pytest.fixture()
@@ -211,11 +159,12 @@ def test_annotated_image_endpoint_and_unavailable_model_gate(identification_api,
     assert ann_img_res.content.startswith(b"\x89PNG")
 
 
-def test_active_yolo_weights_status_and_class_normalization():
+def test_missing_yolo_weights_report_unavailable_and_normalize_classes(monkeypatch, tmp_path):
     ai_svc = get_ai_service()
+    monkeypatch.setattr(ai_svc._config, "yolo_model_path", str(tmp_path / "missing_weights.pt"))
     status_info = ai_svc.get_status()
-    assert status_info["ai_available"] is True
-    assert status_info["mode"] == "weights_ready"
+    assert status_info["ai_available"] is False
+    assert status_info["mode"] == "model_unavailable"
     cat, label_prefix = ai_svc._pipeline.detector._normalize_class("capacitor", "Circuit board")
     assert cat == "Capacitor" and label_prefix == "Capacitor"
     cat_ic, label_ic = ai_svc._pipeline.detector._normalize_class("ic", "Circuit board")

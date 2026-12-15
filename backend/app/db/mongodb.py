@@ -6,6 +6,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import PyMongoError
 
+from app.core.config import validate_database_target
 from app.db.config import db_settings
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ class MongoManager:
     async def connect(self, uri: str | None = None, database_name: str | None = None) -> AsyncDatabase:
         target_uri = db_settings.MONGODB_URI if uri is None else uri
         self.database_name = db_settings.DATABASE_NAME if database_name is None else database_name
+        validate_database_target(db_settings.APP_ENV, self.database_name)
 
         if self.client is None:
             self.client = AsyncMongoClient(
@@ -36,6 +38,7 @@ class MongoManager:
 
     def get_database_sync_handle(self) -> AsyncDatabase:
         """Return AsyncDatabase handle, lazily constructing AsyncMongoClient if not yet started."""
+        validate_database_target(db_settings.APP_ENV, self.database_name)
         if self.client is None:
             self.client = AsyncMongoClient(
                 db_settings.MONGODB_URI,

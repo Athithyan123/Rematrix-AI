@@ -5,6 +5,36 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+PRODUCTION_DATABASE_NAME = "rematrix_ai"
+DEVELOPMENT_DATABASE_NAME = "rematrix_ai_dev"
+TEST_DATABASE_NAME = "rematrix_ai_test"
+
+
+def validate_database_target(app_env: str, database_name: str) -> None:
+    environment = app_env.strip().lower()
+    database = database_name.strip()
+
+    if not database:
+        raise RuntimeError("A MongoDB database name is required.")
+
+    if environment in {"production", "prod"}:
+        if database != PRODUCTION_DATABASE_NAME:
+            raise RuntimeError("Production must use the rematrix_ai database.")
+        return
+
+    if environment == "test":
+        if database != TEST_DATABASE_NAME:
+            raise RuntimeError("Tests must use the rematrix_ai_test database.")
+        return
+
+    if environment in {"development", "dev"}:
+        if database != DEVELOPMENT_DATABASE_NAME:
+            raise RuntimeError("Development must use the rematrix_ai_dev database.")
+        return
+
+    if database in {PRODUCTION_DATABASE_NAME, TEST_DATABASE_NAME}:
+        raise RuntimeError("Unsupported environments cannot use production or test databases.")
+    raise RuntimeError("APP_ENV must be development, test, or production.")
 
 
 class Settings(BaseSettings):
@@ -25,7 +55,8 @@ class Settings(BaseSettings):
 
     # MongoDB Settings
     MONGODB_URI: str = Field(min_length=1)
-    DATABASE_NAME: str = Field(default="rematrix_ai")
+    DATABASE_NAME: str = Field(default=DEVELOPMENT_DATABASE_NAME)
+    MONGODB_TEST_URI: str | None = Field(default=None)
     MONGODB_MIN_POOL_SIZE: int = Field(default=2, ge=0, le=100)
     MONGODB_MAX_POOL_SIZE: int = Field(default=20, ge=1, le=200)
     MONGODB_SERVER_SELECTION_TIMEOUT_MS: int = Field(default=3000, ge=500, le=30000)
@@ -77,7 +108,9 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    loaded_settings = Settings()
+    validate_database_target(loaded_settings.APP_ENV, loaded_settings.DATABASE_NAME)
+    return loaded_settings
 
 
 settings = get_settings()

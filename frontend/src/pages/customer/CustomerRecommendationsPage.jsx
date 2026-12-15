@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Coins,
   Cpu,
-  Download,
   Info,
   Layers,
   Recycle,

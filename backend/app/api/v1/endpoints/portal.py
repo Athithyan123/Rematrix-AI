@@ -1,11 +1,21 @@
 from collections import Counter
-from fastapi import APIRouter, Depends
+from typing import Any
+from fastapi import APIRouter, Depends, Query, Response, status
 from pymongo import DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
+from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import require_roles, require_verified_account
 from app.db import collections as cols
 from app.db.mongodb import get_db
+from app.schemas.admin import (
+    AdminCategoryCreate,
+    AdminCategoryRead,
+    AdminCategoryUpdate,
+    AdminCollectionUpdate,
+    AdminUserPage,
+    AdminUserStatusUpdate,
+)
 from app.schemas.auth import AdminVerificationDecisionRequest
 from app.schemas.customer import VerifiedRecyclerDirectoryItem
 from app.schemas.recycler import (
@@ -16,6 +26,21 @@ from app.schemas.recycler import (
 )
 from app.schemas.user import UserRead
 from app.services.auth_service import admin_review_user_verification, serialize_user_for_read
+from app.services.admin_service import (
+    create_admin_category,
+    get_admin_agent_activity,
+    get_admin_ai_statistics,
+    get_admin_analytics,
+    get_admin_categories,
+    get_admin_overview,
+    get_admin_system_settings,
+    get_agent_pickups,
+    list_admin_collections,
+    list_admin_users,
+    update_admin_category,
+    update_admin_collection,
+    update_admin_user_status,
+)
 from app.services.recycler_service import (
     admin_list_all_recyclers,
     admin_seed_demo_recyclers,
@@ -46,8 +71,9 @@ async def customer_portal_overview(
 
 @router.get("/agent/dashboard")
 async def agent_operational_dashboard(
-    _: dict = Depends(require_roles("collecting_agent")),
+    current_user: dict = Depends(require_roles("collecting_agent")),
     verified_user: dict = Depends(require_verified_account),
+    db: AsyncDatabase = Depends(get_db),
 ) -> dict:
     """Operational dashboard strictly restricted to VERIFIED Collecting Agents."""
     profile = verified_user.get("agent_profile") or {}
@@ -56,7 +82,7 @@ async def agent_operational_dashboard(
         "verification_status": verified_user["verification_status"],
         "service_area": profile.get("service_area"),
         "address": profile.get("address"),
-        "assigned_pickups": [],
+        "assigned_pickups": await get_agent_pickups(db, agent_id=current_user["_id"]),
         "status": "operational_ready",
     }
 
@@ -97,30 +123,162 @@ async def admin_overview(
     current_user: dict = Depends(require_roles("administrator")),
     db: AsyncDatabase = Depends(get_db),
 ) -> dict:
-    """Administrator platform governance overview backed by MongoDB counts."""
-    total_users = await db[cols.USERS].count_documents({})
-    pending_verifications = await db[cols.USERS].count_documents({"verification_status": "PENDING_VERIFICATION"})
-    verified_agents = await db[cols.USERS].count_documents(
-        {"role": "collecting_agent", "verification_status": "VERIFIED"}
+    """Administrator platform overview and global analytics backed by MongoDB records."""
+    overview = await get_admin_overview(db, admin_user=current_user)
+    overview["verified_agents"] = await db[cols.USERS].count_documents(
+        {"role": "collecting_agent", "verification_status": "VERIFIED", "is_active": True}
     )
-    verified_recyclers = await db[cols.RECYCLERS].count_documents(
-        {"verification_status": "VERIFIED", "is_active": True}
+    overview["verified_recyclers"] = await db[cols.USERS].count_documents(
+        {"role": "recycler", "verification_status": "VERIFIED", "is_active": True}
     )
-    total_recyclers = await db[cols.RECYCLERS].count_documents({})
-    total_deliveries = await db[cols.DELIVERY_REQUESTS].count_documents({})
-    active_deliveries = await db[cols.DELIVERY_REQUESTS].count_documents(
-        {"status": {"$in": ["PENDING", "MATCHED", "ACCEPTED", "IN_TRANSIT", "RECEIVED", "PROCESSING"]}}
+    overview["total_deliveries"] = await db[cols.DELIVERY_REQUESTS].count_documents({})
+    return overview
+
+
+@router.get("/admin/analytics")
+async def admin_analytics(
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict[str, list[dict[str, Any]]]:
+    return await get_admin_analytics(db)
+
+
+@router.get("/admin/users", response_model=AdminUserPage)
+async def admin_list_users_endpoint(
+    role: str | None = None,
+    is_active: bool | None = None,
+    verification_status: str | None = None,
+    search: str | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> AdminUserPage:
+    return await list_admin_users(
+        db,
+        role=role,
+        is_active=is_active,
+        verification_status=verification_status,
+        search=search,
+        page=page,
+        page_size=page_size,
     )
-    return {
-        "admin_email": current_user["email"],
-        "total_users": total_users,
-        "pending_verifications": pending_verifications,
-        "verified_agents": verified_agents,
-        "verified_recyclers": verified_recyclers,
-        "total_recyclers": total_recyclers,
-        "total_deliveries": total_deliveries,
-        "active_deliveries": active_deliveries,
-    }
+
+
+@router.patch("/admin/users/{user_id}/status", response_model=UserRead)
+async def admin_update_user_status_endpoint(
+    user_id: str,
+    payload: AdminUserStatusUpdate,
+    admin_user: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> UserRead:
+    return await update_admin_user_status(db, admin_user=admin_user, user_id=user_id, payload=payload)
+
+
+@router.get("/admin/agent-activity")
+async def admin_agent_activity(
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return await get_admin_agent_activity(db)
+
+
+@router.get("/admin/collections")
+async def admin_list_collections_endpoint(
+    status_filter: str | None = None,
+    assigned_agent_id: str | None = None,
+    search: str | None = None,
+    limit: int = Query(default=300, ge=1, le=500),
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> list[dict[str, Any]]:
+    return await list_admin_collections(
+        db,
+        status_filter=status_filter,
+        assigned_agent_id=assigned_agent_id,
+        search=search,
+        limit=limit,
+    )
+
+
+@router.patch("/admin/collections/{request_id}")
+async def admin_update_collection_endpoint(
+    request_id: str,
+    payload: AdminCollectionUpdate,
+    admin_user: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict[str, Any]:
+    updated = await update_admin_collection(
+        db,
+        admin_user=admin_user,
+        request_id=request_id,
+        payload=payload,
+    )
+    return cols.serialize_doc(updated) or {}
+
+
+@router.get("/admin/categories", response_model=list[AdminCategoryRead])
+async def admin_list_categories_endpoint(
+    category_type: str | None = None,
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> list[AdminCategoryRead]:
+    return await get_admin_categories(db, category_type=category_type)
+
+
+@router.post(
+    "/admin/categories",
+    response_model=AdminCategoryRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_category_endpoint(
+    payload: AdminCategoryCreate,
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> AdminCategoryRead:
+    return await create_admin_category(db, payload=payload)
+
+
+@router.patch("/admin/categories/{category_id}", response_model=AdminCategoryRead)
+async def admin_update_category_endpoint(
+    category_id: str,
+    payload: AdminCategoryUpdate,
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> AdminCategoryRead:
+    return await update_admin_category(db, category_id=category_id, payload=payload)
+
+
+@router.get("/admin/ai-statistics")
+async def admin_ai_statistics(
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict[str, Any]:
+    return await get_admin_ai_statistics(db)
+
+
+@router.get("/admin/system-settings")
+async def admin_system_settings(
+    _: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> dict[str, Any]:
+    return await get_admin_system_settings(db)
+
+
+@router.get("/admin/reports/overview.pdf")
+async def admin_download_overview_report(
+    admin_user: dict = Depends(require_roles("administrator")),
+    db: AsyncDatabase = Depends(get_db),
+) -> Response:
+    from app.services.pdf_report_service import generate_admin_dashboard_pdf
+
+    overview = await get_admin_overview(db, admin_user=admin_user)
+    pdf_content = await run_in_threadpool(generate_admin_dashboard_pdf, overview)
+    return Response(
+        content=pdf_content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="rematrix-admin-overview.pdf"'},
+    )
 
 
 @router.get("/admin/pending-verifications", response_model=list[UserRead])

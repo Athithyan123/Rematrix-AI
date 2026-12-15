@@ -188,6 +188,27 @@ def test_agent_and_recycler_verification_gating_and_admin_approval(api_client):
     assert admin_login.status_code == 200
     admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
+    overview = client.get("/api/v1/portal/admin/overview", headers=admin_headers)
+    assert overview.status_code == 200
+    assert overview.json()["total_users"] == 3
+
+    analytics = client.get("/api/v1/portal/admin/analytics", headers=admin_headers)
+    assert analytics.status_code == 200
+    assert analytics.json()["monthly_analysis_trends"] == []
+
+    activity = client.get("/api/v1/portal/admin/agent-activity", headers=admin_headers)
+    assert activity.status_code == 200
+    assert len(activity.json()) == 1
+
+    ai_statistics = client.get("/api/v1/portal/admin/ai-statistics", headers=admin_headers)
+    assert ai_statistics.status_code == 200
+    assert ai_statistics.json()["analysis_status_distribution"] == []
+
+    collection_indexes = mongo_db["collection_requests"].index_information()
+    assert "idx_collections_agent_status" in collection_indexes
+    assert mongo_db["password_reset_tokens"].index_information()["ttl_reset_tokens"]["expireAfterSeconds"] == 0
+    assert mongo_db["verification_tokens"].index_information()["ttl_verif_tokens"]["expireAfterSeconds"] == 0
+
     pending_res = client.get("/api/v1/portal/admin/pending-verifications", headers=admin_headers)
     assert pending_res.status_code == 200
     assert len(pending_res.json()) == 2

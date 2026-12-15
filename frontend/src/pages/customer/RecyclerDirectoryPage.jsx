@@ -5,7 +5,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Cpu,
   Info,
   Mail,
   MapPin,
@@ -15,7 +14,6 @@ import {
   Send,
   ShieldCheck,
   Sparkles,
-  Wrench,
   X,
 } from 'lucide-react';
 import { customerService } from '@/services/customerService';

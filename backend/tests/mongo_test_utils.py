@@ -3,12 +3,11 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-import uuid
 from bson import ObjectId
 from fastapi.testclient import TestClient
 from pymongo import MongoClient
 
-from app.core.config import settings
+from app.core.config import TEST_DATABASE_NAME, settings, validate_database_target
 from app.core.security import hash_password
 from app.db.config import db_settings
 from app.db.mongodb import mongo_manager
@@ -17,34 +16,51 @@ from app.services.notification_service import notification_service
 
 
 @contextmanager
-def mongo_test_context(tmp_path: Path, suite_tag: str):
+def mongo_test_context(tmp_path: Path, _suite_tag: str):
     """Run FastAPI TestClient against an isolated real MongoDB test database."""
-    test_db_name = f"rematrix_test_{suite_tag}_{uuid.uuid4().hex[:8]}"
-    sync_client = MongoClient(db_settings.MONGODB_URI, serverSelectionTimeoutMS=3000)
-    sync_client.drop_database(test_db_name)
+    if settings.APP_ENV.strip().lower() != "test":
+        raise RuntimeError("MongoDB integration tests require APP_ENV=test.")
 
+    test_db_name = settings.DATABASE_NAME
+    validate_database_target(settings.APP_ENV, test_db_name)
+    if test_db_name != TEST_DATABASE_NAME:
+        raise RuntimeError("MongoDB integration tests may only use rematrix_ai_test.")
+
+    test_uri = settings.MONGODB_TEST_URI or settings.MONGODB_URI
+    sync_client = MongoClient(test_uri, serverSelectionTimeoutMS=5000)
     orig_db_name = db_settings.DATABASE_NAME
     orig_settings_db = settings.DATABASE_NAME
+    orig_uri = db_settings.MONGODB_URI
     orig_manager_db = mongo_manager.database_name
     orig_uploads = settings.UPLOAD_DIR
     orig_docs = settings.AUTH_DOCUMENTS_DIR
     orig_assess = settings.ASSESSMENT_DIR
     orig_max_mb = settings.MAX_UPLOAD_SIZE_MB
-
-    db_settings.DATABASE_NAME = test_db_name
-    settings.DATABASE_NAME = test_db_name
-    mongo_manager.database_name = test_db_name
-    mongo_manager.client = None
-    settings.UPLOAD_DIR = tmp_path / "pcb_scans"
-    settings.AUTH_DOCUMENTS_DIR = tmp_path / "verification_docs"
-    settings.ASSESSMENT_DIR = tmp_path / "assessments"
-    notification_service.clear_outbox()
-
+    database_prepared = False
     try:
+        hello = sync_client.admin.command({"hello": 1})
+        if not hello.get("isWritablePrimary", hello.get("ismaster", False)):
+            raise RuntimeError("The configured MongoDB test target has no writable primary.")
+
+        sync_client.drop_database(test_db_name)
+        database_prepared = True
+        db_settings.MONGODB_URI = test_uri
+        settings.MONGODB_URI = test_uri
+        db_settings.DATABASE_NAME = test_db_name
+        settings.DATABASE_NAME = test_db_name
+        mongo_manager.database_name = test_db_name
+        mongo_manager.client = None
+        settings.UPLOAD_DIR = tmp_path / "pcb_scans"
+        settings.AUTH_DOCUMENTS_DIR = tmp_path / "verification_docs"
+        settings.ASSESSMENT_DIR = tmp_path / "assessments"
+        notification_service.clear_outbox()
+
         with TestClient(fastapi_app) as client:
             yield client, sync_client[test_db_name]
     finally:
         fastapi_app.dependency_overrides.clear()
+        db_settings.MONGODB_URI = orig_uri
+        settings.MONGODB_URI = orig_uri
         db_settings.DATABASE_NAME = orig_db_name
         settings.DATABASE_NAME = orig_settings_db
         mongo_manager.database_name = orig_manager_db
@@ -53,8 +69,11 @@ def mongo_test_context(tmp_path: Path, suite_tag: str):
         settings.AUTH_DOCUMENTS_DIR = orig_docs
         settings.ASSESSMENT_DIR = orig_assess
         settings.MAX_UPLOAD_SIZE_MB = orig_max_mb
-        sync_client.drop_database(test_db_name)
-        sync_client.close()
+        try:
+            if database_prepared:
+                sync_client.drop_database(test_db_name)
+        finally:
+            sync_client.close()
 
 
 def insert_test_admin(mongo_db, email: str, password: str) -> ObjectId:
