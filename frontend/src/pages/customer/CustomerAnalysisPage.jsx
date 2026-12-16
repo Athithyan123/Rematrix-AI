@@ -154,6 +154,39 @@ export function CustomerAnalysisPage() {
       render: (row) => <span className="font-mono text-xs text-slate-600">{formatBbox(row.bbox)}</span>,
     },
     {
+      key: 'visual_condition',
+      label: 'Visual Condition',
+      render: (row) => {
+        const condition = row.visual_condition || 'Insufficient Visual Evidence';
+        const toneMap = {
+          'Good Visual Condition': 'success',
+          'Moderate Visual Condition': 'warning',
+          'Poor Visual Condition': 'danger',
+          'Insufficient Visual Evidence': 'neutral',
+        };
+        const tone = toneMap[condition] || 'neutral';
+        const details = [
+          row.assessment_reasoning && `Reasoning: ${row.assessment_reasoning}`,
+          row.visual_feature_indicators?.observed_indicators?.length
+            ? `Indicators: ${row.visual_feature_indicators.observed_indicators.join(', ')}`
+            : null,
+          row.image_quality_limitations?.length
+            ? `Quality: ${row.image_quality_limitations.join('; ')}`
+            : null,
+        ].filter(Boolean).join(' | ');
+        return (
+          <Badge
+            tone={tone}
+            variant="light"
+            className="cursor-default"
+            title={details || 'No additional condition details available.'}
+          >
+            {condition}
+          </Badge>
+        );
+      },
+    },
+    {
       key: 'reusability_score',
       label: 'Visual Estimate*',
       render: (row) => <span className="font-semibold">{formatScore(row.reusability_score)}</span>,
@@ -440,6 +473,13 @@ export function CustomerAnalysisPage() {
           <p className="mt-3 text-xs text-slate-500">
             *Visual and recovery value estimates are rule-based approximations and do not guarantee
             electrical functionality, reusability or actual market value.
+          </p>
+
+          {/* Additional disclosure: visual condition assessments are preliminary image-based evaluations */}
+          <p className="mt-2 text-xs text-slate-500">
+            Visual condition assessments are preliminary image-based evaluations and do not establish
+            electrical functionality. Physical inspection and bench testing may be required to confirm
+            component reusability.
           </p>
         </>
       )}

@@ -5,6 +5,16 @@ from ai_engine.assessment.classifier import (
     AssessmentModelInterface,
     ConditionReusabilityClassifier,
 )
+from ai_engine.assessment.condition_assessor import (
+    ComponentConditionAssessor,
+    ComponentConditionResult,
+    CONDITION_CATEGORIES,
+    CONDITION_GOOD,
+    CONDITION_MODERATE,
+    CONDITION_POOR,
+    CONDITION_INSUFFICIENT,
+    ConditionAssessmentRules,
+)
 from ai_engine.assessment.damage_analyzer import (
     DAMAGE_INDICATORS,
     DamageIndicatorAnalyzer,
@@ -17,6 +27,14 @@ __all__ = [
     "ASSESSMENT_CATEGORIES",
     "AssessmentModelInterface",
     "ConditionReusabilityClassifier",
+    "ComponentConditionAssessor",
+    "ComponentConditionResult",
+    "CONDITION_CATEGORIES",
+    "CONDITION_GOOD",
+    "CONDITION_MODERATE",
+    "CONDITION_POOR",
+    "CONDITION_INSUFFICIENT",
+    "ConditionAssessmentRules",
     "DAMAGE_INDICATORS",
     "DamageIndicatorAnalyzer",
     "FunctionalTestInfo",

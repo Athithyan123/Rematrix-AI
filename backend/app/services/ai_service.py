@@ -50,11 +50,13 @@ class AIService:
         image_path: str,
         board_type: str,
         annotated_output_path: str | None = None,
+        component_crops_dir: str | None = None,
     ) -> dict:
         return self._pipeline.run(
             image_path=image_path,
             board_type=board_type,
             annotated_output_path=annotated_output_path,
+            component_crops_dir=component_crops_dir,
         )
 
     def get_assessment_model_status(self) -> tuple[bool, str]:

@@ -360,11 +360,15 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
         upsert=True,
     )
 
+    # Directory for storing cropped component images used by condition assessment.
+    component_crops_dir = Path(scan["image_path"]).parent / "component_crops" / str(image_oid)
+
     try:
         result = ai_service.analyze_pcb_image(
             image_path=scan["image_path"],
             board_type=scan["board_type"],
             annotated_output_path=str(annotated_dest),
+            component_crops_dir=str(component_crops_dir),
         )
     except Exception as exc:
         err_msg = f"AI pipeline failed during execution: {exc}"
@@ -510,6 +514,14 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "bbox": item["bbox"],
                 "surface_condition": item["surface_condition"],
                 "defect_probability": item["defect_probability"],
+                # --- Component Condition Assessment (Phase 4) ---
+                "visual_condition": item.get("visual_condition"),
+                "visual_feature_indicators": item.get("visual_feature_indicators"),
+                "assessment_reasoning": item.get("assessment_reasoning"),
+                "assessment_method": item.get("assessment_method"),
+                "image_quality_limitations": item.get("image_quality_limitations"),
+                "assessment_limitations": item.get("assessment_limitations"),
+                "visual_feature_values": item.get("visual_feature_values"),
                 "created_at": now,
             }
         )
@@ -549,6 +561,14 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "reusability_is_trained": bool(item.get("reusability_is_trained", False)),
                 "disposition": item["disposition"],
                 "estimated_value_usd": item["estimated_value_usd"],
+                # --- Component Condition Assessment (Phase 4) ---
+                "visual_condition": item.get("visual_condition"),
+                "visual_feature_indicators": item.get("visual_feature_indicators"),
+                "assessment_reasoning": item.get("assessment_reasoning"),
+                "assessment_method": item.get("assessment_method"),
+                "image_quality_limitations": item.get("image_quality_limitations"),
+                "assessment_limitations": item.get("assessment_limitations"),
+                "visual_feature_values": item.get("visual_feature_values"),
             }
         )
 

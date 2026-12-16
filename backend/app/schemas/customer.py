@@ -111,6 +111,14 @@ class CustomerComponentItem(BaseModel):
     shap_values: list[dict[str, Any]] | dict[str, Any] | None = None
     lime_explanation: list[dict[str, Any]] | dict[str, Any] | None = None
     rationale: str | None = None
+    # --- Component Condition Assessment (Phase 4) ---
+    visual_condition: str | None = None
+    visual_feature_indicators: dict[str, Any] | None = None
+    assessment_reasoning: str | None = None
+    assessment_method: str | None = None
+    image_quality_limitations: list[str] | None = None
+    assessment_limitations: list[str] | None = None
+    visual_feature_values: dict[str, Any] | None = None
     created_at: datetime
 
 

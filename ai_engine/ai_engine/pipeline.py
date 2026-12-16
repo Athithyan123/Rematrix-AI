@@ -1,13 +1,15 @@
 from typing import Any
+from pathlib import Path
 
 from ai_engine.config import AIConfig
+from ai_engine.assessment import ComponentConditionAssessor
 from ai_engine.explainability.lime_explainer import LIMEExplainerWrapper
 from ai_engine.explainability.shap_explainer import SHAPExplainerWrapper
 from ai_engine.optimization.recovery_optimizer import RecoveryOptimizer
 from ai_engine.preprocessing.image_processor import PCBImagePreprocessor
 from ai_engine.reusability.feature_extractor import FeatureExtractor
 from ai_engine.reusability.reusability_model import ReusabilityScorer
-from ai_engine.schemas import AssessedComponent
+from ai_engine.schemas import AssessedComponent, BoundingBox
 from ai_engine.vision.annotator import ComponentAnnotator
 from ai_engine.vision.pytorch_classifier import PyTorchDefectClassifier
 from ai_engine.vision.yolo_detector import YOLOComponentDetector
@@ -25,6 +27,7 @@ class ReMatriXPipeline:
         self.shap_explainer = SHAPExplainerWrapper(model=self.reusability_scorer.model)
         self.lime_explainer = LIMEExplainerWrapper()
         self.optimizer = RecoveryOptimizer()
+        self.condition_assessor = ComponentConditionAssessor()
 
     def status(self) -> dict[str, Any]:
         model_info = self.detector.get_model_info()
@@ -59,9 +62,16 @@ class ReMatriXPipeline:
         image_path: str,
         board_type: str = "Motherboard",
         annotated_output_path: str | None = None,
+        component_crops_dir: str | None = None,
     ) -> dict[str, Any]:
         preprocessed = self.preprocessor.load_and_enhance(image_path)
         available, unavailable_reason = self.detector.check_availability()
+
+        # Resolve the directory where cropped component images are stored.
+        crops_dir: Path | None = None
+        if component_crops_dir:
+            crops_dir = Path(component_crops_dir)
+            crops_dir.mkdir(parents=True, exist_ok=True)
 
         if not available:
             return {
@@ -103,7 +113,7 @@ class ReMatriXPipeline:
             saved_annotated_path = str(out)
 
         assessed_dicts: list[dict[str, Any]] = []
-        for detection in detections:
+        for idx, detection in enumerate(detections):
             crop = self.preprocessor.crop_roi(
                 preprocessed.image_array,
                 detection.bbox.x1,
@@ -117,6 +127,33 @@ class ReMatriXPipeline:
             reusability_is_trained = self.reusability_scorer.model is not None
             shap_vals = self.shap_explainer.explain(features, model=self.reusability_scorer.model)
             lime_vals = self.lime_explainer.explain(features)
+
+            # --- Component condition assessment ---
+            crop_path: str | None = None
+            crop_w = 0
+            crop_h = 0
+            if crop is not None and crops_dir is not None:
+                try:
+                    import cv2  # noqa: PLC0415
+                    crop_h, crop_w = crop.shape[:2]
+                    crop_file = crops_dir / f"component_{idx}_{detection.label.replace(' ', '_')}.png"
+                    cv2.imwrite(str(crop_file), crop)
+                    crop_path = str(crop_file)
+                except Exception:
+                    # Crop persistence failures must not block condition assessment;
+                    # assess from the in-memory crop dimensions instead.
+                    crop_path = None
+                    if crop is not None:
+                        crop_h, crop_w = crop.shape[:2]
+
+            condition_result = self.condition_assessor.assess(
+                image_path=crop_path,
+                component_name=inspected.label,
+                component_category=inspected.category,
+                crop_width=crop_w,
+                crop_height=crop_h,
+                crop=crop,
+            )
 
             rationale = (
                 f"Component '{inspected.label}' graded {disposition} ({score}/100) with "
@@ -132,7 +169,18 @@ class ReMatriXPipeline:
                 rationale=rationale,
                 reusability_is_trained=reusability_is_trained,
             )
-            assessed_dicts.append(assessed.to_dict())
+            assessed_dict = assessed.to_dict()
+            assessed_dict["visual_condition"] = condition_result.visual_condition
+            assessed_dict["visual_feature_indicators"] = condition_result.visual_feature_indicators
+            assessed_dict["assessment_reasoning"] = condition_result.assessment_reasoning
+            assessed_dict["assessment_method"] = condition_result.assessment_method
+            assessed_dict["image_quality_limitations"] = condition_result.image_quality_limitations
+            assessed_dict["assessment_limitations"] = condition_result.assessment_limitations
+            assessed_dict["visual_feature_values"] = condition_result.feature_values
+            assessed_dict["condition_crop_valid"] = condition_result.crop_valid
+            assessed_dict["condition_opencv_available"] = condition_result.opencv_available
+            assessed_dict["condition_crop_path"] = crop_path
+            assessed_dicts.append(assessed_dict)
 
         recovery_summary = self.optimizer.optimize(assessed_dicts)
         model_info = self.detector.get_model_info()

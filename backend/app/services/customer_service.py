@@ -76,6 +76,14 @@ def _build_component_item(
         shap_values=pred_doc.get("shap_values") if pred_doc else None,
         lime_explanation=pred_doc.get("lime_explanation") if pred_doc else None,
         rationale=pred_doc.get("rationale") if pred_doc else None,
+        # --- Component Condition Assessment (Phase 4) ---
+        visual_condition=comp_doc.get("visual_condition"),
+        visual_feature_indicators=comp_doc.get("visual_feature_indicators"),
+        assessment_reasoning=comp_doc.get("assessment_reasoning"),
+        assessment_method=comp_doc.get("assessment_method"),
+        image_quality_limitations=comp_doc.get("image_quality_limitations"),
+        assessment_limitations=comp_doc.get("assessment_limitations"),
+        visual_feature_values=comp_doc.get("visual_feature_values"),
         created_at=comp_doc["created_at"],
     )
 

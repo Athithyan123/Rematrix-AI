@@ -158,3 +158,63 @@ The weight binary is excluded from Git. Share it together with the metadata
 sidecar and `weights/MODEL_CARD.md`; do not overwrite training artifacts under
 `runs/smd_component_detection/`. Visual detections and heuristic estimates do
 not verify electrical functionality, physical condition, or reusability.
+
+---
+
+## 7. Component Condition Assessment (Phase 4)
+
+### 7.1 Purpose
+A transparent, rule-based visual condition assessment runs on each YOLO-detected
+component's cropped region. It classifies external surface appearance into one of
+four categories — it does **not** verify electrical functionality or reusability.
+
+### 7.2 Component Image Extraction
+- Each detection bounding box is validated (non-degenerate, within image bounds).
+- The component region is cropped from the preprocessed PCB image using
+  `PCBImagePreprocessor.crop_roi`.
+- Crops below a minimum usable size (12×12 px, 100 px area) are classified as
+  **Insufficient Visual Evidence** with a recorded limitation.
+- The original uploaded image and detection results are never modified.
+
+### 7.3 Extracted Visual Features
+OpenCV extracts the following measurable indicators from each 256×256 resized
+component crop (HSV + grayscale analysis):
+
+| Feature | What it captures |
+|---|---|
+| `dark_burn_pixel_ratio` | Fraction of very dark, low-saturation pixels (possible burn/char) |
+| `oxidation_tint_ratio` | Fraction of teal-green (copper oxide) or orange-brown (rust) tint |
+| `edge_density` | Fraction of Canny edge pixels (surface/lead-frame definition) |
+| `laplacian_sharpness` | Laplacian variance (blur detection; low = unreliable) |
+| `mean_brightness` | Mean grayscale brightness (0–1; flags under/over-exposure) |
+| `brightness_std` | Grayscale standard deviation (local contrast) |
+| `colour_hue_std` | Hue standard deviation on coloured pixels (colour variation) |
+
+### 7.4 Condition Assessment Categories
+| Category | Badge colour | Rule summary |
+|---|---|---|
+| Good Visual Condition | Green | No significant burn, oxidation, or corrosion indicators |
+| Moderate Visual Condition | Amber | Minor dark/oxidation indicators below severe thresholds |
+| Poor Visual Condition | Red | Severe dark/charred regions or oxidation/corrosion tint |
+| Insufficient Visual Evidence | Grey | Crop too small, blurry, underexposed, overexposed, or OpenCV unavailable |
+
+### 7.5 Assessment Rules
+Thresholds are heuristic prototype configuration values in
+`ConditionAssessmentRules` (`ai_engine/ai_engine/assessment/condition_assessor.py`).
+They are **not scientifically validated** and must not be misrepresented as
+trained AI predictions. Ambiguous or low-quality images fall back to
+**Insufficient Visual Evidence** rather than over-claiming.
+
+### 7.6 Backend Integration
+- `ReMatriXPipeline.run(...)` accepts `component_crops_dir`; each crop is saved
+  as a PNG and assessed by `ComponentConditionAssessor`.
+- Condition fields are persisted to MongoDB `detected_components` and returned
+  via `ScanAnalysisResponse.components` / `CustomerComponentItem`.
+- Condition assessment failures never block detection results.
+
+### 7.7 Known Limitations
+- Visual condition reflects external surface appearance only.
+- Normal component colours, shadows, reflections, and markings are not treated
+  as confirmed defects.
+- No electrical functionality, continuity, or reusability claim is made.
+- Thresholds are prototype heuristics, not validated scientific criteria.
