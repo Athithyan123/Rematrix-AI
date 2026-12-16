@@ -16,6 +16,11 @@ class ComponentRead(BaseModel):
     analysis_id: str | None = None
     label: str
     category: str
+    class_id: int | None = None
+    model_class: str | None = None
+    model_class_id: int | None = None
+    canonical_category: str | None = None
+    canonical_class_id: int | None = None
     confidence: float
     bbox: dict[str, Any]
     surface_condition: str

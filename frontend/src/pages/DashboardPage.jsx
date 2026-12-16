@@ -6,7 +6,7 @@ import {
   ClipboardList,
   Clock,
   Cpu,
-  DollarSign,
+  IndianRupee,
   ExternalLink,
   Layers,
   Recycle,
@@ -163,6 +163,15 @@ export function DashboardPage() {
 
       {error && <AlertBanner variant="light" tone="error" title="Unable to fetch dashboard" message={error} />}
 
+      {summary.total_analyses > 0 && (
+        <AlertBanner
+          variant="light"
+          tone="info"
+          title="Visual detection only"
+          message="Component detections and heuristic reusability or recovery estimates do not verify electrical function or prove reusability. Bench testing is required."
+        />
+      )}
+
       {/* 6 Summary KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
@@ -185,7 +194,7 @@ export function DashboardPage() {
           variant="light"
           title="Reusable Components"
           value={summary.reusable_components}
-          subtitle="Direct reuse eligible"
+          subtitle="Trained-model classifications only"
           icon={Recycle}
           accent="emerald"
         />
@@ -210,7 +219,7 @@ export function DashboardPage() {
           title="Estimated Recovery Value"
           value={formatCurrency(summary.estimated_recovery_value_usd)}
           subtitle="Projected salvage valuation"
-          icon={DollarSign}
+          icon={IndianRupee}
           accent="amber"
         />
       </div>
@@ -236,7 +245,7 @@ export function DashboardPage() {
         <Card
           variant="light"
           title="Reusability Distribution"
-          subtitle="Share across Direct Reuse, Refurbish, and Material Recycle"
+          subtitle="Trained-model classifications only; heuristic estimates are excluded"
         >
           <ReusabilityDonutChart data={charts.reusability_distribution} />
         </Card>
@@ -244,7 +253,7 @@ export function DashboardPage() {
         <Card
           variant="light"
           title="Recovery Recommendation Distribution"
-          subtitle="AI-recommended handling pathways for your components"
+          subtitle="Recorded trained-model classifications only"
         >
           <RecommendationDistChart data={charts.recovery_recommendation_distribution} />
         </Card>

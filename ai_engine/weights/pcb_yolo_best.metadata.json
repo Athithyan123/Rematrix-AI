@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "model_name": "YOLOv8n SMD PCB Component Detector",
+  "checkpoint_file": "pcb_yolo_best.pt",
+  "checkpoint_sha256": "7FCAAC512668A1EDBD7282E07C6AA13FC9A9B33E9A0C1106160CDCF8C37E34D5",
+  "dataset": "SMD Component Detection Dataset",
+  "class_names": [
+    "Capacitor",
+    "Cylindrical_Cap",
+    "IC",
+    "L_or_FB",
+    "Passive_Array",
+    "Res_Array",
+    "Resistor",
+    "Transistor"
+  ],
+  "evaluation_results": {
+    "confidence_threshold": 0.001,
+    "validation": {
+      "precision": 0.818,
+      "recall": 0.8248,
+      "map50": 0.8614,
+      "map50_95": 0.5254
+    },
+    "held_out_test": {
+      "precision": 0.8417,
+      "recall": 0.8464,
+      "map50": 0.8893,
+      "map50_95": 0.5526
+    }
+  },
+  "evaluation_note": "Metrics are from the supplied validation and test splits. Related PCB crop/source families may cross splits, so these results are not source-independent benchmark performance. Confidence is not accuracy, and visual detection does not verify electrical functionality or reusability."
+}

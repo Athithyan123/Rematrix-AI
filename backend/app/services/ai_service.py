@@ -14,7 +14,7 @@ from ai_engine.assessment import (  # noqa: E402
     FunctionalTestInfo,
     PhysicalInspectionInfo,
 )
-from ai_engine.config import AIConfig  # noqa: E402
+from ai_engine.config import AIConfig, resolve_ai_path  # noqa: E402
 from ai_engine.pipeline import CircuitRevivePipeline  # noqa: E402
 
 
@@ -40,6 +40,10 @@ class AIService:
 
     def get_status(self) -> dict:
         return self._pipeline.status()
+
+    @property
+    def model_path(self) -> Path:
+        return resolve_ai_path(self._config.yolo_model_path)
 
     def analyze_pcb_image(
         self,

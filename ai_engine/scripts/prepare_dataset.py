@@ -20,6 +20,9 @@ def main() -> None:
     parser.add_argument("--quarantine-invalid", action="store_true", help="Move corrupt/invalid pairs into quarantine/")
     args = parser.parse_args()
 
+    if bool(args.raw_images) != bool(args.raw_labels):
+        parser.error("--raw-images and --raw-labels must be provided together.")
+
     if args.raw_images and args.raw_labels:
         preparer = DatasetPreparer()
         prep_summary = preparer.prepare_from_raw(
@@ -32,6 +35,8 @@ def main() -> None:
     cleaner = DatasetCleaner()
     audit = cleaner.audit_and_clean(args.output_dir, quarantine_invalid=args.quarantine_invalid)
     print(json.dumps(audit.to_dict(), indent=2))
+    if not audit.valid:
+        raise SystemExit("Dataset audit failed; fix the reported issues before training.")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,10 @@
-# ReMatriX AI — Active Component Detection Weights
+# ReMatriX AI — SMD PCB Component Detection Candidate
 
-- **Active Weight File:** `pcb_yolo_best.pt`
-- **Source Model:** [`Arshia82sbn/pcb-yolov8s-detection`](https://huggingface.co/Arshia82sbn/pcb-yolov8s-detection) (`best.pt`, YOLOv8s trained on 1,788 labeled PCB images across 21 electronic component classes for 90 epochs at `640x640`; reported model-card validation metrics: Precision `0.761`, Recall `0.571`, `mAP@0.5` `0.619`).
-- **Native Model Classes (21):** `battery`, `button`, `buzzer`, `capacitor`, `clock`, `connector`, `diode`, `display`, `fuse`, `heatsink`, `ic`, `inductor`, `led`, `pads`, `pins`, `potentiometer`, `relay`, `resistor`, `switch`, `transformer`, `transistor`.
-- **ReMatriX AI Category Normalization:** `YOLOComponentDetector` maps detected PCB component subtypes to ReMatriX AI's canonical 10 `COMPONENT_CLASSES` while preserving the specific detected component name in `DetectedComponent.label` (for example, `"IC Chip #1"`, `"Capacitor #2"`, `"Resistor #3"`).
-- **Important Scope Note:** These weights are trained on printed circuit board component imagery (resistors, capacitors, ICs, connectors, inductors, diodes, switches, fuses, relays, transformers). Standalone whole-device photos (full cables, bare HDDs/SSDs without visible board components) benefit from fine-tuning on custom device-level datasets via `scripts/prepare_dataset.py` and `scripts/train_yolo.py`.
+- **Checkpoint:** `pcb_yolo_best.pt` (YOLOv8n, CPU-trained).
+- **Metadata:** `pcb_yolo_best.metadata.json`; the backend verifies the checkpoint SHA-256 and class order before showing evaluation metrics.
+- **Dataset:** SMD Component Detection Dataset, 4,407 images across the supplied train/validation/test splits.
+- **Native classes (model IDs 0–7):** `Capacitor`, `Cylindrical_Cap`, `IC`, `L_or_FB`, `Passive_Array`, `Res_Array`, `Resistor`, `Transistor`.
+- **Taxonomy compatibility:** only `Capacitor` and `Resistor` have exact canonical ReMatriX AI matches. All native model names and IDs are preserved; other classes are not silently mapped to unrelated canonical classes. The application's ten-class taxonomy remains unchanged.
+- **Measured results:** validation precision `0.8180`, recall `0.8248`, mAP@0.50 `0.8614`, mAP@0.50:0.95 `0.5254`; held-out test precision `0.8417`, recall `0.8464`, mAP@0.50 `0.8893`, mAP@0.50:0.95 `0.5526` at confidence threshold `0.001`.
+- **Evaluation caveat:** related PCB crop/source families may cross the supplied splits. These metrics are not source-independent benchmark performance.
+- **Scope:** visual component localization only. Predictions do not establish electrical functionality, physical condition, reusability, or commercial suitability. Commercial dataset licensing and attribution should be reviewed before external release.

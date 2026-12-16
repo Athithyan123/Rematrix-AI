@@ -1,0 +1,190 @@
+{
+  "project": "ReMatriX AI PCB component detection pilot",
+  "status": "completed",
+  "training_command_completion": "completed_successfully",
+  "execution_metadata_exit_code": null,
+  "started_at": "2026-12-15T21:05:30.7097376+05:30",
+  "ended_at": "2026-12-16T12:38:05.1096571+05:30",
+  "duration_seconds": 55954.4,
+  "duration_hours": 15.54,
+  "model": {
+    "architecture": "YOLOv8n",
+    "pretrained_checkpoint": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\yolov8n.pt",
+    "parameters": 3134408,
+    "gflops": 8.6,
+    "device": "CPU",
+    "cuda_available": false
+  },
+  "dataset": {
+    "yaml": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\data.yaml",
+    "splits": {
+      "train": {
+        "images": 3056,
+        "label_files": 3056,
+        "annotations": 32378,
+        "empty_label_files": 119
+      },
+      "val": {
+        "images": 905,
+        "label_files": 905,
+        "annotations": 10506,
+        "empty_label_files": 41
+      },
+      "test": {
+        "images": 446,
+        "label_files": 446,
+        "annotations": 5134,
+        "empty_label_files": 11
+      }
+    },
+    "total_images": 4407,
+    "nc": 8,
+    "classes_in_id_order": [
+      "Capacitor",
+      "Cylindrical_Cap",
+      "IC",
+      "L_or_FB",
+      "Passive_Array",
+      "Res_Array",
+      "Resistor",
+      "Transistor"
+    ],
+    "source_split_leakage_caveat": "Related PCB crop/source families may cross the supplied splits; these metrics are not source-independent benchmark performance.",
+    "ultralytics_label_cache_files": [
+      "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\labels\\test.cache",
+      "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\labels\\train.cache",
+      "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\labels\\val.cache"
+    ],
+    "image_and_annotation_contents_modified": false
+  },
+  "training_configuration": {
+    "imgsz": 640,
+    "device": "cpu",
+    "batch": 1,
+    "workers": 0,
+    "configured_epochs": 50,
+    "completed_epochs": 50,
+    "patience": 15,
+    "optimizer": "AdamW",
+    "lr0": 0.002,
+    "cache": false,
+    "training_validation_split": "val",
+    "test_used_for_training_or_selection": false,
+    "best_epoch_by_map50_95": 40
+  },
+  "final_epoch_losses": {
+    "train_box": 0.89972,
+    "train_cls": 0.57988,
+    "train_dfl": 1.12057,
+    "val_box": 1.38048,
+    "val_cls": 0.77579,
+    "val_dfl": 1.27017
+  },
+  "best_checkpoint_training_validation_metrics": {
+    "precision": 0.8178936500078542,
+    "recall": 0.8251162616855809,
+    "map50": 0.8613512632114539,
+    "map50_95": 0.5254318356545843
+  },
+  "post_training_evaluation": {
+    "confidence_threshold": 0.001,
+    "validation": {
+      "weights_path": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\exports\\pcb_yolo_best.pt",
+      "dataset_yaml": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\data.yaml",
+      "split": "val",
+      "precision": 0.818,
+      "recall": 0.8248,
+      "map50": 0.8614,
+      "map50_95": 0.5254,
+      "per_class_ap50": {
+        "Capacitor": 0.9729,
+        "Cylindrical_Cap": 0.9028,
+        "IC": 0.8717,
+        "L_or_FB": 0.7429,
+        "Passive_Array": 0.593,
+        "Res_Array": 0.923,
+        "Resistor": 0.9758,
+        "Transistor": 0.9088
+      }
+    },
+    "held_out_test": {
+      "weights_path": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\exports\\pcb_yolo_best.pt",
+      "dataset_yaml": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\data.yaml",
+      "split": "test",
+      "precision": 0.8417,
+      "recall": 0.8464,
+      "map50": 0.8893,
+      "map50_95": 0.5526,
+      "per_class_ap50": {
+        "Capacitor": 0.9774,
+        "Cylindrical_Cap": 0.9045,
+        "IC": 0.8812,
+        "L_or_FB": 0.7538,
+        "Passive_Array": 0.8817,
+        "Res_Array": 0.8141,
+        "Resistor": 0.9802,
+        "Transistor": 0.921
+      }
+    },
+    "supplementary_confidence_0_25": {
+      "validation": {
+        "precision": 0.8118,
+        "recall": 0.8324,
+        "map50": 0.7979,
+        "map50_95": 0.4902
+      },
+      "test": {
+        "precision": 0.8417,
+        "recall": 0.8464,
+        "map50": 0.8378,
+        "map50_95": 0.5236
+      }
+    }
+  },
+  "sample_inference": {
+    "images_checked": 5,
+    "confidence_threshold": 0.25,
+    "total_boxes": 18,
+    "boxes_per_image": [
+      4,
+      3,
+      2,
+      3,
+      6
+    ]
+  },
+  "resource_monitoring": {
+    "free_ram_gib_at_start": 3.87,
+    "monitor_samples": 925,
+    "cpu_percent_one_core_median": 363.7,
+    "cpu_percent_one_core_max_excluding_initial_sample": 401.6,
+    "peak_worker_rss_mib": 909,
+    "minimum_free_ram_gib": 2.32,
+    "minimum_free_disk_gib": 264.59
+  },
+  "artifacts": {
+    "candidate_checkpoint": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\exports\\pcb_yolo_best.pt",
+    "best_checkpoint": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\yolov8n_cpu\\weights\\best.pt",
+    "last_checkpoint": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\yolov8n_cpu\\weights\\last.pt",
+    "training_results_csv": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\yolov8n_cpu\\results.csv",
+    "training_summary_json": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\yolov8n_cpu\\training_summary.json",
+    "training_graphs_and_confusion_matrix": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\yolov8n_cpu",
+    "validation_evaluation": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\evaluation\\validation_conf001",
+    "test_evaluation": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\evaluation\\test_conf001",
+    "official_evaluation_metrics_json": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\evaluation\\metrics_conf001.json"
+  },
+  "warnings_and_limitations": [
+    "The initial launch failed before epoch 1 because relative data paths were interpreted against the working directory; the successful run used a separate absolute-path runtime YAML.",
+    "Execution metadata has a null child exit_code despite successful command completion; the 50-row results CSV and readable exported model verify completion.",
+    "Ultralytics created/used label-cache metadata under the prepared labels directories during training/evaluation; image and annotation contents were not modified.",
+    "Related source/crop families may cross splits; do not claim source-independent performance.",
+    "Test support is limited for Passive_Array (10 images/38 instances) and Res_Array (15 images/50 instances).",
+    "Visual detection does not establish electrical function or operational condition.",
+    "A repository-level runs\\detect\\runs\\smd_component_detection\\yolov8n_cpu\\args.yaml remains after the failed first launch; its prior existence was not checked, so it was preserved."
+  ],
+  "application_safety": {
+    "production_weights_overwritten": false,
+    "candidate_promoted": false,
+    "mongodb_modified": false
+  }
+}

@@ -27,13 +27,21 @@ class ReMatriXPipeline:
         self.optimizer = RecoveryOptimizer()
 
     def status(self) -> dict[str, Any]:
-        available, reason = self.detector.check_availability()
+        model_info = self.detector.get_model_info()
+        available = bool(model_info["ai_available"])
         return {
             "mode": "weights_ready" if available else "model_unavailable",
             "ai_available": available,
-            "unavailable_reason": reason,
+            "unavailable_reason": model_info["unavailable_reason"],
             "device": self.config.device,
-            "target_classes": list(self.config.component_classes),
+            "model_name": model_info["model_name"],
+            "target_classes": (
+                model_info["supported_classes"]
+                if available
+                else list(self.config.component_classes)
+            ),
+            "model_class_names": model_info["supported_classes"],
+            "class_count": model_info["class_count"],
             "modules": [
                 "opencv_preprocessor",
                 "yolo_component_detector",
@@ -106,6 +114,7 @@ class ReMatriXPipeline:
             inspected = self.defect_classifier.inspect_crop(detection, crop)
             features = FeatureExtractor.build_feature_dict(inspected, board_type=board_type)
             score, disposition, est_value = self.reusability_scorer.predict(features)
+            reusability_is_trained = self.reusability_scorer.model is not None
             shap_vals = self.shap_explainer.explain(features, model=self.reusability_scorer.model)
             lime_vals = self.lime_explainer.explain(features)
 
@@ -121,19 +130,33 @@ class ReMatriXPipeline:
                 shap_values=shap_vals,
                 lime_explanation=lime_vals,
                 rationale=rationale,
+                reusability_is_trained=reusability_is_trained,
             )
             assessed_dicts.append(assessed.to_dict())
 
         recovery_summary = self.optimizer.optimize(assessed_dicts)
+        model_info = self.detector.get_model_info()
+        component_counts: dict[str, int] = {}
+        for item in assessed_dicts:
+            component_name = (
+                item.get("canonical_category")
+                or item.get("model_class")
+                or item["category"]
+            )
+            component_counts[component_name] = component_counts.get(component_name, 0) + 1
+
         return {
             "ai_available": True,
             "model_mode": "weights",
+            "model_name": model_info["model_name"],
+            "model_class_names": model_info["supported_classes"],
             "unavailable_reason": None,
             "image_width": preprocessed.width,
             "image_height": preprocessed.height,
             "preprocessing_applied": preprocessed.preprocessing_applied,
             "total_component_count": len(assessed_dicts),
             "component_names": [item["category"] for item in assessed_dicts],
+            "component_counts": component_counts,
             "bounding_boxes": [item["bbox"] for item in assessed_dicts],
             "confidence_scores": [item["confidence"] for item in assessed_dicts],
             "confidence_summary": confidence_summary,

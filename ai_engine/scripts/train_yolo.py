@@ -16,9 +16,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Train YOLO component detection model.")
     parser.add_argument("--data", default="configs/dataset.yaml", help="Path to dataset.yaml")
     parser.add_argument("--cfg", default="configs/yolo_components.yaml", help="Path to hyperparameters YAML")
-    parser.add_argument("--weights-out", default="weights/pcb_yolo_best.pt", help="Destination path for trained best.pt")
+    parser.add_argument(
+        "--weights-out",
+        type=Path,
+        default=None,
+        help="Optional override for the output checkpoint path configured in --cfg",
+    )
     parser.add_argument("--epochs", type=int, default=None, help="Optional epoch override")
-    parser.add_argument("--device", default="auto", help="PyTorch device ('auto', 'cpu', '0')")
+    parser.add_argument("--resume", action="store_true", help="Resume from the configured run's last.pt checkpoint")
+    parser.add_argument(
+        "--device",
+        default=None,
+        help="Optional PyTorch device override ('auto', 'cpu', '0'); otherwise use --cfg",
+    )
     args = parser.parse_args()
 
     config = TrainingConfig.from_yaml(
@@ -26,9 +36,12 @@ def main() -> None:
         hyperparams_yaml=args.cfg,
         output_weights_path=args.weights_out,
     )
-    config.device = args.device
+    if args.device is not None:
+        config.device = args.device
     if args.epochs is not None:
         config.epochs = args.epochs
+    if args.resume:
+        config.resume = True
 
     trainer = ComponentYOLOTrainer()
     summary = trainer.train(config)

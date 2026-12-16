@@ -153,10 +153,24 @@ export function UploadedScanCard({
                   </span>
                   {analysisResult && (
                     <span className="font-mono font-bold text-[#14532D]">
-                      Est. Value: {formatCurrency(analysisResult.recovery_summary?.total_estimated_value_usd || 0)}
+                      Value estimate: {formatCurrency(analysisResult.recovery_summary?.total_estimated_value_usd || 0)}
                     </span>
                   )}
                 </div>
+
+                {analysisResult && (
+                  <p className="text-[11px] text-slate-500">
+                    Visual detection does not test electrical operation or prove reusability. Scores and value are estimates; bench testing is required.
+                  </p>
+                )}
+
+                {Object.keys(analysisResult?.component_counts || {}).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(analysisResult.component_counts).map(([name, count]) => (
+                      <Badge key={name} variant="light" tone="info">{name}: {count}</Badge>
+                    ))}
+                  </div>
+                )}
 
                 {components.length > 0 && (
                   <div className="space-y-1.5">
@@ -167,12 +181,12 @@ export function UploadedScanCard({
                       >
                         <span className="inline-flex items-center gap-1.5 font-semibold text-[#1F2937]">
                           <Cpu className="h-3.5 w-3.5 text-[#10B981]" />
-                          {comp.label}
+                          {comp.label} · {comp.model_class || comp.category}
                         </span>
                         <div className="flex items-center gap-2">
-                          <span>Score: {comp.reusability_score}/100</span>
-                          <Badge variant="light" tone="success">
-                            {comp.disposition}
+                          <span>Visual estimate: {comp.reusability_score}/100</span>
+                          <Badge variant="light" tone={comp.reusability_is_trained ? 'info' : 'warning'}>
+                            {comp.reusability_is_trained ? comp.disposition : 'Heuristic only'}
                           </Badge>
                         </div>
                       </div>

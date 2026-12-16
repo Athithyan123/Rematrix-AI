@@ -58,12 +58,19 @@ ai_engine/weights/*.joblib
 ai_engine/weights/*.pkl
 backend/uploads/
 datasets/
+!ai_engine/ai_engine/datasets/
+!ai_engine/ai_engine/datasets/**
+ai_engine/datasets/*/images/**
+!ai_engine/datasets/*/images/**/.gitkeep
+ai_engine/datasets/*/labels/**
+!ai_engine/datasets/*/labels/**/.gitkeep
+ai_engine/datasets/*/quarantine/
 *.jpg
 *.jpeg
 *.png
 !frontend/public/*.png
 !docs/*.png
-
+ai_engine/.venv-yolo/
 # Database local files
 *.db
 *.sqlite3

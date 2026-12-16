@@ -78,11 +78,13 @@ class YOLOComponentDetector:
             )
 
         try:
+            import torch  # noqa: F401, PLC0415
+            import torchvision  # noqa: F401, PLC0415
             import ultralytics  # noqa: F401, PLC0415
-        except ImportError:
+        except (ImportError, OSError, RuntimeError) as exc:
             return (
                 False,
-                "Required 'ultralytics' YOLO inference package is not installed in this environment.",
+                f"YOLO inference dependencies are unavailable or incompatible: {exc}",
             )
 
         return True, None
@@ -96,6 +98,50 @@ class YOLOComponentDetector:
         weights = resolve_ai_path(self.config.yolo_model_path)
         self._model = YOLO(str(weights))
         return True
+
+    def _model_names(self) -> dict[int, str]:
+        if self._model is None:
+            return {}
+
+        raw_names = getattr(self._model, "names", None)
+        if isinstance(raw_names, dict):
+            entries = raw_names.items()
+        elif isinstance(raw_names, (list, tuple)):
+            entries = enumerate(raw_names)
+        else:
+            raise ValueError("The YOLO checkpoint does not expose a supported class-name mapping.")
+
+        names = {int(class_id): str(name).strip() for class_id, name in entries}
+        if not names or any(not name for name in names.values()):
+            raise ValueError("The YOLO checkpoint contains missing class names.")
+        return names
+
+    def get_model_info(self) -> dict[str, Any]:
+        weights = resolve_ai_path(self.config.yolo_model_path)
+        available, reason = self.check_availability()
+        info: dict[str, Any] = {
+            "ai_available": available,
+            "model_name": weights.name if weights.is_file() else None,
+            "supported_classes": [],
+            "class_count": None,
+            "unavailable_reason": reason,
+        }
+        if not available:
+            return info
+
+        try:
+            if self._model is None and not self.load_model():
+                raise RuntimeError(f"Failed to load YOLO weights at '{weights}'.")
+            names = self._model_names()
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            info["ai_available"] = False
+            info["unavailable_reason"] = f"YOLO checkpoint could not be loaded: {exc}"
+            return info
+
+        info["supported_classes"] = [names[class_id] for class_id in sorted(names)]
+        info["class_count"] = len(names)
+        info["unavailable_reason"] = None
+        return info
 
     def detect(self, image_array: Any, width: int, height: int) -> list[DetectedComponent]:
         available, reason = self.check_availability()
@@ -114,27 +160,52 @@ class YOLOComponentDetector:
         )
 
         detections: list[DetectedComponent] = []
+        model_names = self._model_names()
+        use_legacy_normalization = len(model_names) == len(self.config.component_classes)
         boxes = results[0].boxes if results and len(results) > 0 else []
         for box in boxes:
             cls_id = int(box.cls[0])
             conf = float(box.conf[0])
             x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
+            raw_category = model_names.get(cls_id)
+            if raw_category is None:
+                raise ValueError(f"YOLO prediction references unknown class ID {cls_id}.")
 
-            default_name = (
-                self.config.component_classes[cls_id]
-                if 0 <= cls_id < len(self.config.component_classes)
-                else "Circuit board"
-            )
-            raw_category = str(getattr(self._model, "names", {}).get(cls_id, default_name))
-            category, display_prefix = self._normalize_class(raw_category, default_name)
-            canonical_cls_id = (
-                self.config.component_classes.index(category)
-                if category in self.config.component_classes
-                else cls_id
-            )
+            if use_legacy_normalization:
+                default_name = (
+                    self.config.component_classes[cls_id]
+                    if 0 <= cls_id < len(self.config.component_classes)
+                    else "Circuit board"
+                )
+                category, display_prefix = self._normalize_class(raw_category, default_name)
+                canonical_category = category if category in self.config.component_classes else None
+                canonical_cls_id = (
+                    self.config.component_classes.index(category)
+                    if canonical_category is not None
+                    else cls_id
+                )
+            else:
+                category = raw_category
+                display_prefix = raw_category
+                canonical_category = (
+                    raw_category if raw_category in self.config.component_classes else None
+                )
+                canonical_cls_id = (
+                    self.config.component_classes.index(canonical_category)
+                    if canonical_category is not None
+                    else None
+                )
             detections.append(
                 DetectedComponent(
-                    class_id=canonical_cls_id,
+                    class_id=(
+                        canonical_cls_id
+                        if use_legacy_normalization and canonical_cls_id is not None
+                        else cls_id
+                    ),
+                    model_class=raw_category,
+                    model_class_id=cls_id,
+                    canonical_category=canonical_category,
+                    canonical_class_id=canonical_cls_id,
                     label=f"{display_prefix} #{len(detections) + 1}",
                     category=category,
                     confidence=round(conf, 4),

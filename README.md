@@ -64,6 +64,34 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Swagger API Docs: `http://localhost:8000/docs`
 - Health Check: `http://localhost:8000/api/health`
 
+#### Optional AI-enabled backend runtime
+
+The default backend requirements intentionally omit large ML packages. To run the
+PCB detector, use a separate Python 3.11 environment rather than modifying the
+existing backend virtual environment:
+
+```powershell
+cd backend
+py -3.11 -m venv .venv-ai
+.\.venv-ai\Scripts\Activate.ps1
+python -m pip install torch==2.6.0+cpu torchvision==0.21.0+cpu `
+  --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements-ai.txt
+```
+
+Place the shared `pcb_yolo_best.pt` and `pcb_yolo_best.metadata.json` files in
+`ai_engine/weights/`. The backend verifies the checkpoint checksum and native
+class order before displaying the recorded validation/test metrics. Start the
+API from `backend/` with:
+
+```powershell
+.\.venv-ai\Scripts\python.exe -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+The promoted detector has eight native SMD classes; it does not change the
+application's ten-class taxonomy. Component detections are visual labels only
+and do not verify electrical operation, condition, reusability, or value.
+
 Optional: Provision an Administrator account:
 ```bash
 python scripts/create_admin.py --email admin@rematrix.org --name "Platform Admin" --mobile "+15550101000"
@@ -170,4 +198,10 @@ This repository uses **MongoDB**, not PostgreSQL; PostgreSQL migrations or opera
 
 6. Confirm `GET /api/health`, then review the generated OpenAPI reference at `/docs` (or `/redoc`) from an authorized deployment network. Restrict or disable public API documentation if required by deployment policy.
 
-The repository does not include trained model weights. Without deployment-provided, validated weights, the API reports AI detection as unavailable rather than claiming successful inference. Validate the model artifact, runtime dependencies, and representative inference results before enabling AI-based production workflows.
+The checkpoint binary is intentionally excluded from Git. Share it with the
+matching `pcb_yolo_best.metadata.json` and `MODEL_CARD.md`; do not commit the
+binary or overwrite training artifacts. If either the checkpoint or compatible
+inference dependencies are missing, the API reports AI detection as unavailable
+rather than claiming successful inference. Use only a disposable local
+`rematrix_ai_test` database for the opt-in real-model integration test; never
+point that test at production MongoDB.

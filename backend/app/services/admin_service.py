@@ -1,5 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
+import hashlib
+import json
 import math
 import re
 from typing import Any
@@ -67,6 +69,46 @@ async def _latest_reusability_value(db: AsyncDatabase) -> float:
         length=1,
     )
     return round(float(rows[0]["total"]), 2) if rows else 0.0
+
+
+def _load_model_artifact_metadata(runtime: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
+    model_path = get_ai_service().model_path
+    if not model_path.is_file():
+        return None, "Active checkpoint is unavailable; no evaluation metrics are shown."
+
+    metadata_path = model_path.with_name(f"{model_path.stem}.metadata.json")
+    if not metadata_path.is_file():
+        return None, "Model evaluation metadata is unavailable."
+
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, f"Model evaluation metadata could not be read: {exc}"
+
+    if not isinstance(metadata, dict) or metadata.get("checkpoint_file") != model_path.name:
+        return None, "Model evaluation metadata does not match the configured checkpoint."
+
+    try:
+        checkpoint_hash = hashlib.sha256(model_path.read_bytes()).hexdigest()
+    except OSError as exc:
+        return None, f"Active checkpoint could not be read: {exc}"
+    metadata_hash = metadata.get("checkpoint_sha256")
+    if not isinstance(metadata_hash, str) or metadata_hash.lower() != checkpoint_hash:
+        return None, "Model evaluation metadata checksum does not match the active checkpoint."
+
+    class_names = metadata.get("class_names")
+    if not isinstance(class_names, list) or not all(isinstance(name, str) for name in class_names):
+        return None, "Model evaluation metadata contains invalid class names."
+
+    runtime_names = runtime.get("model_class_names") or []
+    if runtime_names and runtime_names != class_names:
+        return None, "Model evaluation metadata class order does not match the loaded checkpoint."
+
+    runtime["model_name"] = metadata.get("model_name") or model_path.name
+    runtime["model_class_names"] = class_names
+    runtime["target_classes"] = class_names
+    runtime["class_count"] = len(class_names)
+    return metadata, None
 
 
 async def get_admin_analytics(db: AsyncDatabase) -> dict[str, list[dict[str, Any]]]:
@@ -577,8 +619,17 @@ async def get_admin_ai_statistics(db: AsyncDatabase) -> dict[str, Any]:
             length=1,
         ),
     )
+    runtime = get_ai_service().get_status()
+    model_metadata, metadata_warning = _load_model_artifact_metadata(runtime)
+    evaluation_results = model_metadata.get("evaluation_results") if model_metadata else None
+    evaluation_note = (
+        model_metadata.get("evaluation_note")
+        if model_metadata
+        else metadata_warning
+    ) or "No verified model-evaluation results are available; confidence is not accuracy."
+
     return {
-        "runtime": get_ai_service().get_status(),
+        "runtime": runtime,
         "analysis_status_distribution": [
             {"status": row.get("_id") or "UNKNOWN", "count": int(row["count"])}
             for row in analysis_statuses
@@ -591,8 +642,8 @@ async def get_admin_ai_statistics(db: AsyncDatabase) -> dict[str, Any]:
             round(float(confidence_summary[0]["mean_confidence"]), 4) if confidence_summary else None
         ),
         "confidence_sample_count": int(confidence_summary[0]["sample_count"]) if confidence_summary else 0,
-        "evaluation_results": None,
-        "evaluation_note": "No labeled model-evaluation results are persisted in the database; confidence is not accuracy.",
+        "evaluation_results": evaluation_results,
+        "evaluation_note": evaluation_note,
     }
 
 

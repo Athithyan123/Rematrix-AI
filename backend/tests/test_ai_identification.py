@@ -2,6 +2,7 @@ import io
 from pathlib import Path
 import struct
 import sys
+from types import SimpleNamespace
 import zlib
 import pytest
 
@@ -12,10 +13,11 @@ for p in (BACKEND_ROOT, AI_ROOT):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from ai_engine.config import COMPONENT_CLASSES  # noqa: E402
+from ai_engine.config import AIConfig, COMPONENT_CLASSES  # noqa: E402
 from ai_engine.preprocessing import PCBImagePreprocessor  # noqa: E402
 from ai_engine.schemas import BoundingBox, DetectedComponent  # noqa: E402
 from ai_engine.vision import ComponentAnnotator  # noqa: E402
+from ai_engine.vision.yolo_detector import YOLOComponentDetector  # noqa: E402
 from app.services.ai_service import get_ai_service  # noqa: E402
 from tests.mongo_test_utils import mongo_test_context  # noqa: E402
 
@@ -169,3 +171,70 @@ def test_missing_yolo_weights_report_unavailable_and_normalize_classes(monkeypat
     assert cat == "Capacitor" and label_prefix == "Capacitor"
     cat_ic, label_ic = ai_svc._pipeline.detector._normalize_class("ic", "Circuit board")
     assert cat_ic in COMPONENT_CLASSES and label_ic == "IC Chip"
+
+
+def _fake_detector(class_names: list[str], class_id: int) -> YOLOComponentDetector:
+    detector = YOLOComponentDetector(AIConfig())
+    box = SimpleNamespace(
+        cls=[class_id],
+        conf=[0.91],
+        xyxy=[SimpleNamespace(tolist=lambda: [10.0, 12.0, 40.0, 45.0])],
+    )
+    detector._model = SimpleNamespace(
+        names=dict(enumerate(class_names)),
+        predict=lambda **_kwargs: [SimpleNamespace(boxes=[box])],
+    )
+    detector.check_availability = lambda: (True, None)
+    return detector
+
+
+def test_eight_class_detector_preserves_native_classes_and_only_exact_canonical_matches():
+    class_names = [
+        "Capacitor",
+        "Cylindrical_Cap",
+        "IC",
+        "L_or_FB",
+        "Passive_Array",
+        "Res_Array",
+        "Resistor",
+        "Transistor",
+    ]
+    detector = _fake_detector(class_names, class_id=2)
+
+    info = detector.get_model_info()
+    detection = detector.detect(None, width=100, height=100)[0]
+
+    assert info["supported_classes"] == class_names
+    assert detection.model_class == "IC"
+    assert detection.model_class_id == 2
+    assert detection.category == "IC"
+    assert detection.canonical_category is None
+    assert detection.canonical_class_id is None
+
+    capacitor = _fake_detector(class_names, class_id=0).detect(None, 100, 100)[0]
+    assert capacitor.class_id == 0
+    assert capacitor.model_class_id == 0
+    assert capacitor.category == "Capacitor"
+    assert capacitor.canonical_category == "Capacitor"
+    assert capacitor.canonical_class_id == COMPONENT_CLASSES.index("Capacitor")
+
+
+def test_ten_class_detector_keeps_legacy_class_normalization():
+    class_names = [
+        "RAM",
+        "CPU",
+        "IC",
+        "Capacitor",
+        "Resistor",
+        "Circuit board",
+        "Power supply component",
+        "Storage device",
+        "Connector",
+        "Electronic cable",
+    ]
+    detection = _fake_detector(class_names, class_id=2).detect(None, 100, 100)[0]
+
+    assert detection.category == "Circuit board"
+    assert detection.label.startswith("IC Chip #")
+    assert detection.class_id == COMPONENT_CLASSES.index("Circuit board")
+    assert detection.model_class == "IC"

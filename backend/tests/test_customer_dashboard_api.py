@@ -193,12 +193,25 @@ def test_customer_full_workflow_and_cross_customer_isolation(customer_api, monke
     dash_a = client.get("/api/v1/customer/dashboard", headers=headers_a).json()
     assert dash_a["summary"]["total_analyses"] == 1
     assert dash_a["summary"]["total_components_identified"] == analyze_res.json()["detected_count"]
+    assert dash_a["summary"]["reusable_components"] == 0
     assert dash_a["summary"]["pending_pickup_requests"] == 1
     assert dash_a["summary"]["estimated_recovery_value_usd"] > 0
     assert len(dash_a["charts"]["monthly_analysis_activity"]) == 1
     assert len(dash_a["charts"]["component_category_distribution"]) >= 1
+    assert dash_a["charts"]["reusability_distribution"] == []
+    assert dash_a["charts"]["recovery_recommendation_distribution"] == []
     assert len(dash_a["recent_analyses"]) == 1
     assert dash_a["recent_analyses"][0]["device_name"] == "ThinkPad X1 Mainboard"
+    assert dash_a["recent_analyses"][0]["reusability_status"] == (
+        "Visual estimate only — electrical testing required"
+    )
+    history = client.get("/api/analysis-history", headers=headers_a).json()
+    assert history["items"][0]["reusability_status"] == (
+        "Visual estimate only — electrical testing required"
+    )
+    assert history["items"][0]["recommended_method"] == (
+        "Visual estimate only — electrical testing required"
+    )
     assert len(dash_a["recent_collection_requests"]) == 1
     assert len(dash_a["recent_notifications"]) >= 3
 

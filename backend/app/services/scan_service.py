@@ -337,6 +337,28 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
 
     annotated_dest = Path(scan["image_path"]).with_name(f"annotated_{str(image_oid)}.png")
     now = cols.utc_now()
+    processing_message = "PCB component detection is processing."
+    await db[cols.UPLOADED_IMAGES].update_one(
+        {"_id": image_oid},
+        {"$set": {"status": "PROCESSING", "analysis_message": processing_message, "updated_at": now}},
+    )
+    await db[cols.ANALYSES].update_one(
+        {"_id": analysis_oid},
+        {
+            "$set": {
+                "image_id": image_oid,
+                "owner_id": owner_oid,
+                "device_name": scan["board_name"],
+                "board_type": scan["board_type"],
+                "image_filename": scan["image_filename"],
+                "status": "PROCESSING",
+                "analysis_message": processing_message,
+                "updated_at": now,
+            },
+            "$setOnInsert": {"created_at": now},
+        },
+        upsert=True,
+    )
 
     try:
         result = ai_service.analyze_pcb_image(
@@ -442,10 +464,13 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
             "status": "MODEL_UNAVAILABLE",
             "ai_available": False,
             "model_mode": model_mode,
+            "model_name": result.get("model_name"),
+            "model_class_names": result.get("model_class_names", []),
             "message": reason,
             "detected_count": 0,
             "total_component_count": 0,
             "component_names": [],
+            "component_counts": {},
             "bounding_boxes": [],
             "confidence_scores": [],
             "confidence_summary": result.get(
@@ -459,7 +484,10 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
 
     # AI weights active -> persist detected components & reusability predictions
     model_mode = result.get("model_mode", "weights")
-    analysis_msg = "AI component detection and reusability assessment completed."
+    analysis_msg = (
+        "PCB component detection completed. Visual detection does not verify electrical "
+        "functionality or reusability."
+    )
     annotated_path = result.get("annotated_image_path")
 
     persisted_components: list[dict[str, Any]] = []
@@ -473,6 +501,11 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "owner_id": owner_oid,
                 "label": item["label"],
                 "category": item["category"],
+                "class_id": item.get("class_id"),
+                "model_class": item.get("model_class") or item["category"],
+                "model_class_id": item.get("model_class_id"),
+                "canonical_category": item.get("canonical_category"),
+                "canonical_class_id": item.get("canonical_class_id"),
                 "confidence": item["confidence"],
                 "bbox": item["bbox"],
                 "surface_condition": item["surface_condition"],
@@ -493,7 +526,7 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "confidence_score": round(float(item["confidence"]), 4),
                 "estimated_value_usd": item["estimated_value_usd"],
                 "model_version": model_mode,
-                "is_trained_model": True,
+                "is_trained_model": bool(item.get("reusability_is_trained", False)),
                 "shap_values": item.get("shap_values") or [],
                 "lime_explanation": item.get("lime_explanation") or [],
                 "rationale": item.get("rationale"),
@@ -505,9 +538,15 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "component_id": str(comp_oid),
                 "label": item["label"],
                 "category": item["category"],
+                "class_id": item.get("class_id"),
+                "model_class": item.get("model_class") or item["category"],
+                "model_class_id": item.get("model_class_id"),
+                "canonical_category": item.get("canonical_category"),
+                "canonical_class_id": item.get("canonical_class_id"),
                 "confidence": item["confidence"],
                 "bbox": item["bbox"],
                 "reusability_score": item["reusability_score"],
+                "reusability_is_trained": bool(item.get("reusability_is_trained", False)),
                 "disposition": item["disposition"],
                 "estimated_value_usd": item["estimated_value_usd"],
             }
@@ -521,6 +560,10 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
         "min_confidence": round(min(confs), 4) if confs else 0.0,
         "max_confidence": round(max(confs), 4) if confs else 0.0,
     }
+    component_counts: dict[str, int] = {}
+    for component in persisted_components:
+        component_name = component.get("canonical_category") or component["model_class"]
+        component_counts[component_name] = component_counts.get(component_name, 0) + 1
 
     await db[cols.UPLOADED_IMAGES].update_one(
         {"_id": image_oid},
@@ -530,6 +573,7 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "image_height": img_h,
                 "status": "ANALYZED",
                 "model_mode": model_mode,
+                "model_name": result.get("model_name"),
                 "analysis_message": analysis_msg,
                 "annotated_image_path": annotated_path,
                 "updated_at": now,
@@ -550,9 +594,12 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
                 "status": "ANALYZED",
                 "ai_available": True,
                 "model_mode": model_mode,
+                "model_name": result.get("model_name"),
+                "model_class_names": result.get("model_class_names", []),
                 "analysis_message": analysis_msg,
                 "annotated_image_path": annotated_path,
                 "detected_count": len(persisted_components),
+                "component_counts": component_counts,
                 "confidence_summary": conf_summary,
                 "recovery_summary": recovery_summary,
                 "updated_at": now,
@@ -602,10 +649,13 @@ async def run_scan_analysis(db: AsyncDatabase, scan: dict[str, Any]) -> dict[str
         "status": "ANALYZED",
         "ai_available": True,
         "model_mode": model_mode,
+        "model_name": result.get("model_name"),
+        "model_class_names": result.get("model_class_names", []),
         "message": analysis_msg,
         "detected_count": len(persisted_components),
         "total_component_count": len(persisted_components),
         "component_names": [c["category"] for c in persisted_components],
+        "component_counts": component_counts,
         "bounding_boxes": [c["bbox"] for c in persisted_components],
         "confidence_scores": confs,
         "confidence_summary": conf_summary,

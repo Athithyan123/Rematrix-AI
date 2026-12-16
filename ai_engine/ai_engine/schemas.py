@@ -41,6 +41,10 @@ class DetectedComponent:
     confidence: float
     bbox: BoundingBox
     class_id: int = 0
+    model_class: str | None = None
+    model_class_id: int | None = None
+    canonical_category: str | None = None
+    canonical_class_id: int | None = None
     surface_condition: str = "INTACT"
     defect_probability: float = 0.0
     crop_features: dict[str, float] = field(default_factory=dict)
@@ -55,10 +59,15 @@ class AssessedComponent:
     shap_values: list[dict[str, Any]]
     lime_explanation: list[dict[str, Any]]
     rationale: str
+    reusability_is_trained: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "class_id": self.detection.class_id,
+            "model_class": self.detection.model_class,
+            "model_class_id": self.detection.model_class_id,
+            "canonical_category": self.detection.canonical_category,
+            "canonical_class_id": self.detection.canonical_class_id,
             "label": self.detection.label,
             "category": self.detection.category,
             "confidence": round(self.detection.confidence, 4),
@@ -71,4 +80,5 @@ class AssessedComponent:
             "shap_values": self.shap_values,
             "lime_explanation": self.lime_explanation,
             "rationale": self.rationale,
+            "reusability_is_trained": self.reusability_is_trained,
         }

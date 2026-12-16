@@ -1,0 +1,40 @@
+{
+  "val": {
+    "weights_path": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\exports\\pcb_yolo_best.pt",
+    "dataset_yaml": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\data.yaml",
+    "split": "val",
+    "precision": 0.818,
+    "recall": 0.8248,
+    "map50": 0.8614,
+    "map50_95": 0.5254,
+    "per_class_ap50": {
+      "Capacitor": 0.9729,
+      "Cylindrical_Cap": 0.9028,
+      "IC": 0.8717,
+      "L_or_FB": 0.7429,
+      "Passive_Array": 0.593,
+      "Res_Array": 0.923,
+      "Resistor": 0.9758,
+      "Transistor": 0.9088
+    }
+  },
+  "test": {
+    "weights_path": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\runs\\smd_component_detection\\exports\\pcb_yolo_best.pt",
+    "dataset_yaml": "C:\\Users\\Kaviya\\Downloads\\Rematrix-AI\\ai_engine\\datasets\\processed\\smd_component_detection\\data.yaml",
+    "split": "test",
+    "precision": 0.8417,
+    "recall": 0.8464,
+    "map50": 0.8893,
+    "map50_95": 0.5526,
+    "per_class_ap50": {
+      "Capacitor": 0.9774,
+      "Cylindrical_Cap": 0.9045,
+      "IC": 0.8812,
+      "L_or_FB": 0.7538,
+      "Passive_Array": 0.8817,
+      "Res_Array": 0.8141,
+      "Resistor": 0.9802,
+      "Transistor": 0.921
+    }
+  }
+}

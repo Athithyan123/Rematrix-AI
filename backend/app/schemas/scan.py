@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Any
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel, Field, computed_field
 
 
 class PCBScanRead(BaseModel):
@@ -34,10 +34,13 @@ class ScanAnalysisResponse(BaseModel):
     status: str
     ai_available: bool
     model_mode: str
+    model_name: str | None = None
+    model_class_names: list[str] = Field(default_factory=list)
     message: str | None = None
     detected_count: int
     total_component_count: int
     component_names: list[str]
+    component_counts: dict[str, int] = Field(default_factory=dict)
     bounding_boxes: list[dict[str, Any]]
     confidence_scores: list[float]
     confidence_summary: dict[str, Any]

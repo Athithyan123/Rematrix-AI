@@ -1,14 +1,47 @@
+import { env } from '../config/env.js';
+
+const INR_CURRENCY_FORMATTER = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function toFiniteNumber(value, fallback = 0) {
+  const num = Number(value ?? fallback);
+  return Number.isFinite(num) ? num : fallback;
+}
+
 /**
- * Format numeric USD value cleanly.
+ * Convert a USD amount to INR using the configured exchange rate.
  */
-export function formatCurrency(value) {
-  const num = Number(value ?? 0);
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number.isFinite(num) ? num : 0);
+export function convertUsdToInr(usdValue, exchangeRate = env.usdToInrRate) {
+  const safeUsd = toFiniteNumber(usdValue, 0);
+  const parsedRate = Number(exchangeRate);
+  const safeRate = Number.isFinite(parsedRate) && parsedRate > 0 ? parsedRate : env.usdToInrRate;
+  const raw = safeUsd * safeRate;
+  const rounded = Math.round((Math.abs(raw) + Number.EPSILON) * 100) / 100;
+  return raw < 0 && rounded > 0 ? -rounded : rounded;
+}
+
+/**
+ * Format a numeric INR value using Indian numbering conventions (e.g. ₹1,50,000.00).
+ */
+export function formatINR(inrValue) {
+  return INR_CURRENCY_FORMATTER.format(toFiniteNumber(inrValue, 0));
+}
+
+/**
+ * Convert stored USD recovery values to INR and format using Indian Rupee conventions.
+ * Pass `{ sourceCurrency: 'INR' }` if a value is already denominated in INR.
+ */
+export function formatCurrency(value, options = {}) {
+  const { sourceCurrency = 'USD', exchangeRate = env.usdToInrRate } = options;
+  const normalizedCurrency = String(sourceCurrency || 'USD').trim().toUpperCase();
+  const inrAmount = normalizedCurrency === 'INR'
+    ? toFiniteNumber(value, 0)
+    : convertUsdToInr(value, exchangeRate);
+  return formatINR(inrAmount);
 }
 
 /**

@@ -1,0 +1,3 @@
+# Optional AI-enabled backend runtime; keep the default backend environment lightweight.
+-r requirements.txt
+-r ../ai_engine/requirements.txt

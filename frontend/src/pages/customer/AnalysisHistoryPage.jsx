@@ -83,7 +83,7 @@ function AnalysisDetailDialog({ report, imageUrl, onClose }) {
               {analysis.device_name}
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              {analysis.board_type} · {formatDateTime(analysis.created_at)} · {analysis.status}
+              {analysis.board_type} · {analysis.model_name || 'Model not recorded'} · {formatDateTime(analysis.created_at)} · {analysis.status}
             </p>
           </div>
           <button
@@ -95,6 +95,13 @@ function AnalysisDetailDialog({ report, imageUrl, onClose }) {
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        <AlertBanner
+          variant="light"
+          tone="info"
+          title="Visual detection only"
+          message="Component labels and boxes do not test electrical operation or prove reusability. Any untrained score or recovery value is a heuristic estimate; bench testing is required."
+        />
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <section>
@@ -136,9 +143,13 @@ function AnalysisDetailDialog({ report, imageUrl, onClose }) {
                   {report.components.map((component) => (
                     <div key={component.id} className="rounded-xl border border-slate-200 p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-900">{component.name}</p>
-                        <Badge variant="light" tone="info">
-                          {component.reusability?.disposition || 'Not assessed'}
+                        <p className="text-sm font-semibold text-slate-900">
+                          {component.name} <span className="font-normal text-slate-500">({component.model_class || component.category})</span>
+                        </p>
+                        <Badge variant="light" tone={component.reusability?.is_trained_model ? 'info' : 'warning'}>
+                          {component.reusability?.is_trained_model
+                            ? component.reusability.disposition
+                            : (component.reusability ? 'Visual estimate only' : 'Not assessed')}
                         </Badge>
                       </div>
                       <p className="mt-1 text-xs text-slate-500">
@@ -365,9 +376,14 @@ export function AnalysisHistoryPage() {
     },
     {
       key: 'reusability_status',
-      label: 'Reusability',
+      label: 'Reusability estimate',
       render: (row) => (
-        <Badge variant="light" tone={row.reusability_disposition === 'DIRECT_REUSE' ? 'success' : 'info'}>
+        <Badge
+          variant="light"
+          tone={row.reusability_status.startsWith('Visual estimate only')
+            ? 'warning'
+            : row.reusability_disposition === 'DIRECT_REUSE' ? 'success' : 'info'}
+        >
           {row.reusability_status}
         </Badge>
       ),
@@ -490,13 +506,13 @@ export function AnalysisHistoryPage() {
                 setPage(1);
                 setDisposition(event.target.value);
               }}
-              aria-label="Filter by reusability result"
+              aria-label="Filter by recovery estimate category"
               className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
             >
-              <option value="">All recovery results</option>
-              <option value="DIRECT_REUSE">Reusable</option>
-              <option value="REFURBISH">Refurbish</option>
-              <option value="MATERIAL_RECYCLE">Material recycle</option>
+              <option value="">All recovery estimate categories</option>
+              <option value="DIRECT_REUSE">Direct reuse category</option>
+              <option value="REFURBISH">Refurbish category</option>
+              <option value="MATERIAL_RECYCLE">Material recycle category</option>
               <option value="PENDING">Pending assessment</option>
             </select>
           </div>

@@ -3,7 +3,7 @@
 # Update `path` to your local prepared dataset directory before training.
 # ==============================================================================
 
-path: ../datasets/circuitrevive_components
+path: ../datasets/pcb_components
 train: images/train
 val: images/val
 test: images/test

@@ -193,6 +193,20 @@ async def list_analysis_history(
                         }
                     }
                 },
+                "untrained_prediction_count": {
+                    "$size": {
+                        "$filter": {
+                            "input": "$predictions",
+                            "as": "prediction",
+                            "cond": {
+                                "$ne": [
+                                    {"$ifNull": ["$$prediction.is_trained_model", False]},
+                                    True,
+                                ]
+                            },
+                        }
+                    }
+                },
                 "recommended_method": {
                     "$ifNull": [
                         {"$arrayElemAt": ["$recommendations.recommended_pathway", 0]},
@@ -233,6 +247,10 @@ async def list_analysis_history(
                         "$switch": {
                             "branches": [
                                 {
+                                    "case": {"$gt": ["$untrained_prediction_count", 0]},
+                                    "then": "Visual estimate only — electrical testing required",
+                                },
+                                {
                                     "case": {"$eq": ["$reusability_disposition", "DIRECT_REUSE"]},
                                     "then": {"$concat": [{"$toString": "$direct_reuse_count"}, " Reusable"]},
                                 },
@@ -249,7 +267,11 @@ async def list_analysis_history(
                         }
                     },
                     "recommended_method": {
-                        "$ifNull": ["$recommended_method", "$reusability_disposition"]
+                        "$cond": [
+                            {"$gt": ["$untrained_prediction_count", 0]},
+                            "Visual estimate only — electrical testing required",
+                            {"$ifNull": ["$recommended_method", "$reusability_disposition"]},
+                        ]
                     },
                 }
             },
@@ -274,6 +296,7 @@ async def list_analysis_history(
                     "valuations": 0,
                     "direct_reuse_count": 0,
                     "refurbish_count": 0,
+                    "untrained_prediction_count": 0,
                 }
             },
             {
@@ -548,6 +571,11 @@ async def get_analysis_history_detail(
                 "id": str(component_id),
                 "name": component.get("label", "Unidentified component"),
                 "category": component.get("category", "Unknown"),
+                "class_id": component.get("class_id"),
+                "model_class": component.get("model_class"),
+                "model_class_id": component.get("model_class_id"),
+                "canonical_category": component.get("canonical_category"),
+                "canonical_class_id": component.get("canonical_class_id"),
                 "confidence": component.get("confidence"),
                 "condition": component.get("surface_condition", "Unknown"),
                 "defect_probability": component.get("defect_probability"),
@@ -597,6 +625,9 @@ async def get_analysis_history_detail(
             "image_filename": analysis.get("image_filename") or (image or {}).get("image_filename"),
             "status": analysis.get("status", "UNKNOWN"),
             "model_mode": analysis.get("model_mode"),
+            "model_name": analysis.get("model_name"),
+            "model_class_names": analysis.get("model_class_names", []),
+            "component_counts": analysis.get("component_counts", {}),
             "analysis_message": analysis.get("analysis_message"),
             "ai_available": analysis.get("ai_available"),
             "created_at": analysis.get("created_at"),

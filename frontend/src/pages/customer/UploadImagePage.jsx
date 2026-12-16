@@ -196,7 +196,9 @@ export function UploadImagePage() {
         {aiStatus && (
           <Badge variant="light" tone={aiStatus.ai_available ? 'success' : 'warning'}>
             <Cpu className="h-3.5 w-3.5" />
-            {aiStatus.ai_available ? 'AI Model Ready' : 'AI Weights Not Loaded'}
+            {aiStatus.ai_available
+              ? `${aiStatus.model_name || 'AI Model'} Ready`
+              : 'AI Weights Not Loaded'}
           </Badge>
         )}
       </div>

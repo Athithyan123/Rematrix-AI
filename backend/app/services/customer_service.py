@@ -34,6 +34,8 @@ RECOMMENDATION_LABELS = {
 def _summarize_scan_reusability(reusability_preds: list[dict[str, Any]]) -> str:
     if not reusability_preds:
         return "Pending Analysis"
+    if any(not prediction.get("is_trained_model", False) for prediction in reusability_preds):
+        return "Visual estimate only — electrical testing required"
     dispositions = [p.get("disposition") for p in reusability_preds if p.get("disposition")]
     if not dispositions:
         return "Pending Analysis"
@@ -58,6 +60,11 @@ def _build_component_item(
         device_name=device_name,
         label=comp_doc["label"],
         category=comp_doc["category"],
+        class_id=comp_doc.get("class_id"),
+        model_class=comp_doc.get("model_class"),
+        model_class_id=comp_doc.get("model_class_id"),
+        canonical_category=comp_doc.get("canonical_category"),
+        canonical_class_id=comp_doc.get("canonical_class_id"),
         confidence=float(comp_doc["confidence"]),
         bbox=dict(comp_doc.get("bbox") or {}),
         surface_condition=comp_doc.get("surface_condition", "Unknown"),
@@ -65,6 +72,7 @@ def _build_component_item(
         reusability_score=float(pred_doc["reusability_score"]) if pred_doc else 0.0,
         disposition=pred_doc.get("disposition", "MATERIAL_RECYCLE") if pred_doc else "MATERIAL_RECYCLE",
         estimated_value_usd=float(pred_doc["estimated_value_usd"]) if pred_doc else 0.0,
+        reusability_is_trained=bool(pred_doc.get("is_trained_model", False)) if pred_doc else False,
         shap_values=pred_doc.get("shap_values") if pred_doc else None,
         lime_explanation=pred_doc.get("lime_explanation") if pred_doc else None,
         rationale=pred_doc.get("rationale") if pred_doc else None,
@@ -146,7 +154,8 @@ async def build_customer_dashboard(db: AsyncDatabase, customer: dict[str, Any]) 
                 )
             )
 
-    reusable_count = sum(1 for p in all_reus if p.get("disposition") == "DIRECT_REUSE")
+    trained_predictions = [p for p in all_reus if p.get("is_trained_model") is True]
+    reusable_count = sum(1 for p in trained_predictions if p.get("disposition") == "DIRECT_REUSE")
     scan_recovery_total = sum(float(p.get("estimated_value_usd", 0.0)) for p in all_reus)
     standalone_val_total = sum(float(v.get("recommended_value_usd", 0.0)) for v in valuation_rows)
     estimated_recovery_total = round(scan_recovery_total + standalone_val_total, 2)
@@ -167,7 +176,9 @@ async def build_customer_dashboard(db: AsyncDatabase, customer: dict[str, Any]) 
         for cat, count in category_counts.most_common()
     ]
 
-    disposition_counts = Counter(p["disposition"] for p in all_reus if p.get("disposition"))
+    disposition_counts = Counter(
+        p["disposition"] for p in trained_predictions if p.get("disposition")
+    )
     reusability_distribution = [
         {
             "key": disp,
@@ -305,6 +316,23 @@ async def get_customer_analysis_detail(
         image_height=analysis.get("image_height"),
         status=analysis["status"],
         model_mode=analysis.get("model_mode"),
+        model_name=analysis.get("model_name"),
+        model_class_names=analysis.get("model_class_names", []),
+        component_counts=analysis.get(
+            "component_counts",
+            {
+                name: sum(
+                    1 for component in items
+                    if (component.canonical_category or component.model_class or component.category) == name
+                )
+                for name in sorted(
+                    {
+                        component.canonical_category or component.model_class or component.category
+                        for component in items
+                    }
+                )
+            },
+        ),
         analysis_message=analysis.get("analysis_message"),
         has_annotated_image=bool(analysis.get("annotated_image_path")),
         total_component_count=len(items),

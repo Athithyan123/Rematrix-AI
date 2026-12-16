@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Cpu,
   Download,
   FileText,
   LayoutDashboard,
@@ -499,15 +500,55 @@ function AiStatistics({ statistics }) {
   const runtime = statistics.runtime || {};
   const statusData = statistics.analysis_status_distribution || [];
   const modeData = statistics.model_mode_distribution || [];
+  const classes = runtime.model_class_names?.length
+    ? runtime.model_class_names
+    : (runtime.target_classes || []);
+  const evaluation = statistics.evaluation_results || {};
+  const metricRows = [
+    ['Precision', 'precision'],
+    ['Recall', 'recall'],
+    ['mAP@0.50', 'map50'],
+    ['mAP@0.50:0.95', 'map50_95'],
+  ];
+  const renderEvaluation = (label, metrics) => (
+    <Card title={`${label} evaluation`} subtitle="Measured on the supplied dataset split.">
+      {metrics ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {metricRows.map(([name, key]) => (
+            <div key={key} className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+              <p className="text-xs text-slate-400">{name}</p>
+              <p className="mt-1 font-mono text-lg font-bold text-slate-100">
+                {typeof metrics[key] === 'number' ? `${(metrics[key] * 100).toFixed(2)}%` : '—'}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : <EmptyState>No measured evaluation results are available.</EmptyState>}
+    </Card>
+  );
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard title="AI Pipeline" value={runtime.ai_available ? 'Available' : 'Unavailable'} icon={BrainCircuit} accent={runtime.ai_available ? 'emerald' : 'amber'} />
+        <MetricCard title="Model Name" value={runtime.model_name || 'Not reported'} icon={Cpu} accent="sky" />
         <MetricCard title="Model Mode" value={runtime.mode || 'Not reported'} icon={Activity} accent="sky" />
         <MetricCard title="Observed Mean Confidence" value={statistics.observed_mean_detection_confidence == null ? '—' : `${(statistics.observed_mean_detection_confidence * 100).toFixed(1)}%`} icon={BarChart3} accent="violet" />
       </div>
       {runtime.unavailable_reason && <AlertBanner tone="warning" message={runtime.unavailable_reason} />}
+      <Card title={`Supported Model Classes (${classes.length})`} subtitle="Class IDs follow this order; the application taxonomy remains unchanged.">
+        {classes.length ? (
+          <div className="flex flex-wrap gap-2">
+            {classes.map((name, index) => (
+              <Badge key={`${index}-${name}`} variant="light" tone="info">{index}: {name}</Badge>
+            ))}
+          </div>
+        ) : <EmptyState>Model class names are not available.</EmptyState>}
+      </Card>
+      <div className="grid gap-5 xl:grid-cols-2">
+        {renderEvaluation('Validation', evaluation.validation)}
+        {renderEvaluation('Held-out test', evaluation.held_out_test)}
+      </div>
       <div className="grid gap-5 xl:grid-cols-2">
         <Card title="Persisted analysis outcomes">
           {statusData.length ? statusData.map((item) => (
@@ -524,7 +565,10 @@ function AiStatistics({ statistics }) {
           )) : <EmptyState>No model mode records have been recorded.</EmptyState>}
         </Card>
       </div>
-      <AlertBanner tone="info" message={`${statistics.evaluation_note || ''} Confidence observations: ${statistics.confidence_sample_count || 0} analyses.`} />
+      <AlertBanner
+        tone="info"
+        message={`${statistics.evaluation_note || ''} Persisted confidence observations: ${statistics.confidence_sample_count || 0} analyses. Confidence is not accuracy.`}
+      />
     </div>
   );
 }

@@ -95,6 +95,11 @@ class CustomerComponentItem(BaseModel):
     device_name: str
     label: str
     category: str
+    class_id: int | None = None
+    model_class: str | None = None
+    model_class_id: int | None = None
+    canonical_category: str | None = None
+    canonical_class_id: int | None = None
     confidence: float
     bbox: dict[str, Any] = Field(default_factory=dict)
     surface_condition: str
@@ -102,6 +107,7 @@ class CustomerComponentItem(BaseModel):
     reusability_score: float
     disposition: str
     estimated_value_usd: float
+    reusability_is_trained: bool = False
     shap_values: list[dict[str, Any]] | dict[str, Any] | None = None
     lime_explanation: list[dict[str, Any]] | dict[str, Any] | None = None
     rationale: str | None = None
@@ -118,6 +124,9 @@ class CustomerAnalysisDetailResponse(BaseModel):
     image_height: int | None = None
     status: str
     model_mode: str | None = None
+    model_name: str | None = None
+    model_class_names: list[str] = Field(default_factory=list)
+    component_counts: dict[str, int] = Field(default_factory=dict)
     analysis_message: str | None = None
     has_annotated_image: bool = False
     total_component_count: int = 0

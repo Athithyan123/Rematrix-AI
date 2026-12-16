@@ -108,6 +108,7 @@ export function CustomerAnalysisPage() {
     if (!detail?.analysis_id) return;
     setAnalyzing(true);
     setError('');
+    setDetail((current) => current ? { ...current, status: 'PROCESSING' } : current);
     try {
       await scanService.analyzeScan(detail.analysis_id);
       await loadScanData(detail.analysis_id);
@@ -127,10 +128,19 @@ export function CustomerAnalysisPage() {
     min_confidence: 0,
     max_confidence: 0,
   };
+  const componentCounts = detail?.component_counts || components.reduce((counts, component) => {
+    const name = component.model_class || component.category || 'Unknown';
+    counts[name] = (counts[name] || 0) + 1;
+    return counts;
+  }, {});
 
   const columns = [
     { key: 'label', label: 'Component Name' },
-    { key: 'category', label: 'Target Class' },
+    {
+      key: 'model_class',
+      label: 'Model Class',
+      render: (row) => row.canonical_category || row.model_class || row.category,
+    },
     {
       key: 'confidence',
       label: 'Confidence Score',
@@ -145,12 +155,12 @@ export function CustomerAnalysisPage() {
     },
     {
       key: 'reusability_score',
-      label: 'Reusability',
+      label: 'Visual Estimate*',
       render: (row) => <span className="font-semibold">{formatScore(row.reusability_score)}</span>,
     },
     {
       key: 'estimated_value_usd',
-      label: 'Est. Value',
+      label: 'Estimated Value*',
       render: (row) => <span className="font-mono">{formatCurrency(row.estimated_value_usd)}</span>,
     },
   ];
@@ -168,6 +178,7 @@ export function CustomerAnalysisPage() {
             YOLO + PyTorch + OpenCV component detection, bounding boxes, confidence scores, and annotated imagery.
           </p>
         </div>
+        {detail && <Badge variant="light" tone={detail.status === 'ANALYZED' ? 'success' : 'warning'}>{detail.status}</Badge>}
 
         <div className="flex flex-wrap items-center gap-2.5">
           {analyses.length > 0 && (
@@ -192,6 +203,9 @@ export function CustomerAnalysisPage() {
       </div>
 
       {error && <AlertBanner variant="light" tone="error" message={error} />}
+      {detail?.status === 'PROCESSING' && (
+        <AlertBanner variant="light" tone="info" title="Analysis in progress" message="The uploaded image is being processed by the configured detector." />
+      )}
 
       {!detail ? (
         <Card variant="light">
@@ -222,6 +236,13 @@ export function CustomerAnalysisPage() {
               }
             />
           )}
+
+          <AlertBanner
+            variant="light"
+            tone="info"
+            title="Visual detection only"
+            message="Detected classes and boxes do not test electrical operation or prove condition, reusability, or value. Any displayed score is a heuristic estimate unless separately validated; bench testing is required."
+          />
 
           {/* Detection Summary KPI Cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -263,7 +284,7 @@ export function CustomerAnalysisPage() {
           <Card
             variant="light"
             title={`Visual Inspection — ${detail.device_name}`}
-            subtitle={`Original upload: ${detail.image_filename}`}
+            subtitle={`${detail.model_name || 'Detection model'} · Original upload: ${detail.image_filename}`}
             headerAction={
               <div className="flex flex-wrap items-center gap-2">
                 {components.length > 0 && (
@@ -387,11 +408,21 @@ export function CustomerAnalysisPage() {
             </div>
           </Card>
 
+          <Card variant="light" title="Detected Class Counts" subtitle="Counts use the model's native class names.">
+            {Object.keys(componentCounts).length ? (
+              <div className="flex flex-wrap gap-2">
+                {Object.entries(componentCounts).map(([name, count]) => (
+                  <Badge key={name} variant="light" tone="info">{name}: {count}</Badge>
+                ))}
+              </div>
+            ) : <p className="text-sm text-slate-500">No component counts are available.</p>}
+          </Card>
+
           {/* Detected Components & Bounding Box Table */}
           <Card
             variant="light"
             title="Detected Electronic Components"
-            subtitle={`Total Component Count: ${components.length}`}
+            subtitle={`Total Component Count: ${detail.total_component_count ?? components.length}`}
           >
             <DataTable
               variant="light"
@@ -404,6 +435,12 @@ export function CustomerAnalysisPage() {
               }
             />
           </Card>
+
+          {/* Disclaimer: visual and recovery value estimates are rule-based approximations */}
+          <p className="mt-3 text-xs text-slate-500">
+            *Visual and recovery value estimates are rule-based approximations and do not guarantee
+            electrical functionality, reusability or actual market value.
+          </p>
         </>
       )}
     </div>

@@ -1,0 +1,17 @@
+# CPU training profile for the eight-class SMD PCB dataset.
+# Keep candidate weights separate from the application's production weights
+# until the model has been evaluated and explicitly approved for promotion.
+
+base_model: yolov8n.pt
+imgsz: 640
+device: cpu
+batch: 1
+workers: 0
+epochs: 50
+patience: 15
+optimizer: AdamW
+lr0: 0.002
+
+runs_dir: runs/smd_component_detection
+run_name: yolov8n_cpu
+output_weights_path: runs/smd_component_detection/exports/pcb_yolo_best.pt

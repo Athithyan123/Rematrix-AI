@@ -36,8 +36,11 @@ def get_ai_availability() -> dict:
     return {
         "ai_available": status_info["ai_available"],
         "mode": status_info["mode"],
+        "model_name": status_info.get("model_name"),
         "unavailable_reason": status_info.get("unavailable_reason"),
         "target_classes": status_info.get("target_classes", []),
+        "model_class_names": status_info.get("model_class_names", []),
+        "class_count": status_info.get("class_count"),
     }
 
 

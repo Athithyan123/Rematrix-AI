@@ -1,0 +1,32 @@
+# ==============================================================================
+# ReMatriX AI - CPU-Safe YOLO Training & Augmentation Hyperparameters
+# Tailored for CPU-only environments (e.g., Intel Core i5-1335U, 16 GB RAM).
+# Uses pretrained COCO weights (`yolov8n.pt`) as transfer-learning starting point.
+# ==============================================================================
+
+base_model: yolov8n.pt
+imgsz: 640
+epochs: 50
+batch: 1
+workers: 0
+patience: 15
+optimizer: AdamW
+lr0: 0.002
+lrf: 0.01
+weight_decay: 0.0005
+conf_threshold: 0.35
+iou_threshold: 0.45
+
+# Online YOLO Data Augmentation Settings
+augmentation:
+  hsv_h: 0.015
+  hsv_s: 0.6
+  hsv_v: 0.4
+  degrees: 15.0
+  translate: 0.1
+  scale: 0.4
+  shear: 2.0
+  flipud: 0.2
+  fliplr: 0.5
+  mosaic: 0.8
+  mixup: 0.1
